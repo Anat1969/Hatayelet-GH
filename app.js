@@ -89,15 +89,22 @@ function costOf(o, solId) {
   if (o.status === "done" && o.solution === solId) return { amt: 0, src: qo ? `מומש · הצעה ${qo.stage}` : "בוצע", k: "fact", done: true };
   const s = S.solutions.find(x => x.id === solId); if (!s?.price) return { amt: 0, src: "" };
   const p = s.price;
+  if (p.quote) {
+    const pq = S.budget.quotes.find(x => x.id === p.quote);
+    const fits = !p.maxW || o.width <= p.maxW;
+    if (!fits) return { amt: 0, src: `הפיילוט מתאים לפתח עד ${p.maxW} מ'`, missing: true };
+    if (!pq?.amount) return { amt: 0, src: "ממתין לסכום הפיילוט", missing: true };
+    return { amt: Number(pq.amount), src: `מחיר בפועל, הצעה ${pq.stage}`, k: "fact" };
+  }
   const amt = p.perM ? Math.ceil(o.width / p.unitM) * p.perM : p.fixed;
   const q = qo && qo.status !== "done" && solId === "musicians" ? qo : null;
   return { amt, src: q ? `הצעה ${q.stage}, ${q.vendor.split(" (")[0]}` : "אומדן 2025", k: q ? "fact" : "interp", units: p.perM ? Math.ceil(o.width / p.unitM) : 0 };
 }
 function calcTotal(pick) {
-  let sum = 0, closed = 0;
-  S.openings.forEach(o => { const id = pick[o.id]; if (id && id !== "none") closed += Number(o.width); sum += costOf(o, id).amt; });
+  let sum = 0, closed = 0, missing = 0;
+  S.openings.forEach(o => { const id = pick[o.id]; if (id && id !== "none") closed += Number(o.width); const c = costOf(o, id); sum += c.amt; if (c.missing) missing++; });
   const repair = sumW() * (S.wallRepairPerM || 0);
-  return { sum, repair, total: sum + repair, closed, open: sumW() - closed };
+  return { sum, repair, total: sum + repair, closed, open: sumW() - closed, missing };
 }
 
 /* ---------- מפת לוויין ---------- */
@@ -288,9 +295,9 @@ solutions() {
   const used = id => S.openings.filter(o => o.solution === id);
   return `<section class="view">
     <div class="head"><div><div class="kicker">פתרונות היישום</div>
-      <h1>שפה אחת, <b>${S.solutions.length} רכיבים</b></h1>
+      <h1>שפה אחת, <b>${S.solutions.filter(s => !s.calcOnly).length} רכיבים</b></h1>
       <p>פלדת קורטן ובטון: עמידים לרסס מלח, ממשיכים את קו החומה. שיוך רכיב לפתח הוא הנחה עד אישור אדריכלית העיר. לחיצה על רכיב מציגה את הפתח שלו.</p></div></div>
-    <div class="sol-grid">${S.solutions.map((s, i) => `
+    <div class="sol-grid">${S.solutions.filter(s => !s.calcOnly).map((s, i) => `
       <button class="sol-card" data-solgo="${s.id}">
         <span class="fr"><img src="${s.img}" alt="${esc(s.name)}" loading="lazy"></span>
         <h3>${esc(s.name)}</h3>
@@ -321,9 +328,9 @@ budget() {
           <td><span class="onum" style="background:${stColor(o.status)}">${o.id}</span></td><td class="n">${o.width} מ'</td>
           <td><select data-calc="${o.id}" aria-label="פתרון לפתח ${o.id}"><option value="none" ${pick[o.id] === "none" ? "selected" : ""}>נשאר פתוח</option>${closers.map(x => `<option value="${x.id}" ${pick[o.id] === x.id ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select></td>
           <td class="src">${c.src}${c.units ? ` · ${c.units} יחידות של 3 מ'` : ""}${c.k ? kTag(c.k) : ""}</td>
-          <td class="n">${pick[o.id] === "none" ? "<span class=mute>0</span>" : c.done ? "מומש" : money(c.amt)}</td></tr>`; }).join("")}
+          <td class="n">${pick[o.id] === "none" ? "<span class=mute>0</span>" : c.missing ? "<span class=red>חסר</span>" : c.done ? "מומש" : money(c.amt)}</td></tr>`; }).join("")}
           <tr class="sub"><td></td><td class="n">${tw} מ'</td><td>שיפוץ החומה הקיימת</td><td class="src">אומדן 2025, ${money(S.wallRepairPerM)} למטר ${kTag("interp")}</td><td class="n">${money(t.repair)}</td></tr></tbody>
-        <tfoot><tr><td colspan="3">סה"כ לחלופה הזו</td><td class="src">${t.open ? `<span class="red">${t.open} מ' נשארים פתוחים</span>` : `<span class="green">כל ${tw} המטרים נסגרים</span>`}</td><td class="n big">${money(t.total)}</td></tr></tfoot></table></div>
+        <tfoot><tr><td colspan="3">סה"כ לחלופה הזו</td><td class="src">${t.open ? `<span class="red">${t.open} מ' נשארים פתוחים</span>` : `<span class="green">כל ${tw} המטרים נסגרים</span>`}</td><td class="n big">${money(t.total)}${t.missing ? `<br><small class="red">חסר סכום ל-${t.missing} ${t.missing > 1 ? "פתחים" : "פתח"}</small>` : ""}</td></tr></tfoot></table></div>
       </div>
       <div class="bside">
         <div class="panel compare">
@@ -332,9 +339,9 @@ budget() {
           <p class="insight">חלופה א נותנת <b>עמדה אחת חזקה</b> ומשאירה ${alts[0].open} מ' פתוחים. חלופה ב <b>סוגרת את כל החומה</b> בפחות כסף.</p>
         </div>
         <div class="quotes"><h3>הצעות מחיר: אחת לכל פתח</h3>
-        ${[...b.quotes].sort((x, y) => (x.stage || 9) - (y.stage || 9)).map(x => `<div class="quote-card ${x.status === "done" ? "done" : ""}">
+        ${[...b.quotes].sort((x, y) => (x.stage || 9) - (y.stage || 9)).map(x => `<div class="quote-card ${x.status === "done" ? "done" : ""}" ${document.body.classList.contains("editing") ? `data-editq="${x.id}" style="cursor:pointer"` : ""}>
           <span class="qh">הצעה ${x.stage || "?"} · ${x.status === "done" ? "מומשה" : "מוצעת"} · פתח ${x.opening || "?"}${x.opening ? ` (${S.openings.find(o => o.id === x.opening)?.width} מ')` : ""}</span>
-          <b class="amt">${x.amount ? money(x.amount) : "סכום לא נמצא"}</b> ${x.amount && x.vat ? "כולל מע\"מ · " : ""}${dateHe(x.date)}<br>
+          <b class="amt">${x.amount ? money(x.amount) : `סכום לא נמצא<span class="edit-only mute" style="font-size:13px"> · לחיצה להזנה</span>`}</b> ${x.amount && x.vat ? "כולל מע\"מ · " : ""}${dateHe(x.date)}<br>
           <b>${esc(x.vendor)}</b><br>${esc(x.item)}
           ${x.excl ? `<br><span class="red">לא כולל: ${esc(x.excl)}</span>` : ""}${x.note ? `<br><span class="mute">${esc(x.note)}</span>` : ""}
           ${x.url ? `<br><a href="${esc(x.url)}" target="_blank" rel="noopener">למקור</a>` : ""}</div>`).join("")}</div>
@@ -444,7 +451,7 @@ const CFIELDS = [["name", "שם"], ["role", "תפקיד במשימה"], ["org", 
 
 /* ---------- אירועים ---------- */
 document.addEventListener("click", e => {
-  const t = e.target.closest("[data-go],[data-act],[data-sel],[data-status],[data-solgo],[data-mf],[data-delm],[data-img],[data-editc],[data-editev],[data-dir],[data-fly],[data-preset]");
+  const t = e.target.closest("[data-go],[data-act],[data-sel],[data-status],[data-solgo],[data-mf],[data-delm],[data-img],[data-editc],[data-editev],[data-dir],[data-fly],[data-preset],[data-editq]");
   if (!$("#menu").hidden && !e.target.closest("#menu,#logoBtn")) $("#menu").hidden = true;
   if (e.target.closest("#logoBtn")) { $("#menu").hidden = !$("#menu").hidden; return; }
   if (!t) return;
@@ -456,6 +463,7 @@ document.addEventListener("click", e => {
   else if (d.status) { const o = S.openings.find(x => x.id === ui.sel); o.status = d.status; save(); render(); }
   else if (d.solgo) { const o = S.openings.find(x => x.solution === d.solgo); if (o) { ui.sel = o.id; go("map"); } else lightbox(S.solutions.find(s => s.id === d.solgo).img, solName(d.solgo)); }
   else if (d.mf) { ui.mFilter = d.mf; render(); }
+  else if (d.editq) { const q = S.budget.quotes.find(x => x.id === d.editq); drawer(`עדכון הצעה ${q.stage || ""}`, [["amount", "סכום בש\"ח, כולל מע\"מ", "number"], ["date", "תאריך", "date"], ["vendor", "ספק"], ["item", "תכולה", "area"], ["excl", "לא כולל"], ["note", "הערה", "area"], ["url", "קישור למקור"]], q, o => { if (!o.amount) o.amount = null; else o.note = (o.note || "").replace(/ ?הסכום לא נמצא במקורות\./, ""); Object.assign(q, o); }); }
   else if (d.editc != null) { const i = +d.editc; drawer("עדכון איש קשר", CFIELDS, S.contacts[i], o => Object.assign(S.contacts[i], o), () => S.contacts.splice(i, 1)); }
   else if (d.editev != null) { const i = +d.editev; drawer("עדכון אירוע", [["date", "תאריך", "date"], ["title", "כותרת"], ["text", "פירוט", "area"], ["status", "מצב", "sel:done=בוצע|planned=מתוכנן"], ["k", "רמת ידע", KSEL]], S.timeline[i], o => Object.assign(S.timeline[i], o), () => S.timeline.splice(i, 1)); }
   else if (d.dir) { step(+d.dir); }
