@@ -85,12 +85,13 @@ function presetPick(k) { return PRESETS[k].pick || Object.fromEntries(S.openings
 // עלות פתח אחד לפי הפתרון שנבחר. פתח שכבר בוצע באותו פתרון לא עולה עוד.
 function costOf(o, solId) {
   if (!solId || solId === "none") return { amt: 0, src: "" };
-  if (o.status === "done" && o.solution === solId) return { amt: 0, src: "בוצע" };
+  const qo = S.budget.quotes.find(x => x.opening === o.id);
+  if (o.status === "done" && o.solution === solId) return { amt: 0, src: qo ? `מומש · הצעה ${qo.stage}` : "בוצע", k: "fact", done: true };
   const s = S.solutions.find(x => x.id === solId); if (!s?.price) return { amt: 0, src: "" };
   const p = s.price;
   const amt = p.perM ? Math.ceil(o.width / p.unitM) * p.perM : p.fixed;
-  const q = S.budget.quotes.find(x => x.opening === o.id && solId === "musicians");
-  return { amt, src: q ? "הצעה בפועל" : "אומדן 2025", k: q ? "fact" : "interp", units: p.perM ? Math.ceil(o.width / p.unitM) : 0 };
+  const q = qo && qo.status !== "done" && solId === "musicians" ? qo : null;
+  return { amt, src: q ? `הצעה ${q.stage}, ${q.vendor.split(" (")[0]}` : "אומדן 2025", k: q ? "fact" : "interp", units: p.perM ? Math.ceil(o.width / p.unitM) : 0 };
 }
 function calcTotal(pick) {
   let sum = 0, closed = 0;
@@ -309,7 +310,7 @@ budget() {
   return `<section class="view">
     <div class="head"><div><div class="kicker">תקציב לפי פתח</div>
       <h1>כל פתח בנפרד: <mark>שתי חלופות להחלטה</mark></h1>
-      <p>פתח 1 מתומחר לפי הצעת מחיר בפועל. שאר הפתחים לפי מחירי היחידה מהאומדן של 2025. בוחרים פתרון לכל פתח והסכום מתעדכן.</p></div>
+      <p>הצעה אחת לכל פתח, לפי סדר הביצוע: הצעה 1 מומשה בפיילוט בפתח 2, והצעה 2 היא לפתח 1. שאר הפתחים לפי מחירי היחידה מהאומדן של 2025.</p></div>
       <button class="btn edit-only" data-act="addQuote">הוספת הצעת מחיר</button></div>
     <div class="budget">
       <div class="panel calc">
@@ -320,7 +321,7 @@ budget() {
           <td><span class="onum" style="background:${stColor(o.status)}">${o.id}</span></td><td class="n">${o.width} מ'</td>
           <td><select data-calc="${o.id}" aria-label="פתרון לפתח ${o.id}"><option value="none" ${pick[o.id] === "none" ? "selected" : ""}>נשאר פתוח</option>${closers.map(x => `<option value="${x.id}" ${pick[o.id] === x.id ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select></td>
           <td class="src">${c.src}${c.units ? ` · ${c.units} יחידות של 3 מ'` : ""}${c.k ? kTag(c.k) : ""}</td>
-          <td class="n">${pick[o.id] === "none" ? "<span class=mute>0</span>" : c.src === "בוצע" ? "שולם" : money(c.amt)}</td></tr>`; }).join("")}
+          <td class="n">${pick[o.id] === "none" ? "<span class=mute>0</span>" : c.done ? "מומש" : money(c.amt)}</td></tr>`; }).join("")}
           <tr class="sub"><td></td><td class="n">${tw} מ'</td><td>שיפוץ החומה הקיימת</td><td class="src">אומדן 2025, ${money(S.wallRepairPerM)} למטר ${kTag("interp")}</td><td class="n">${money(t.repair)}</td></tr></tbody>
         <tfoot><tr><td colspan="3">סה"כ לחלופה הזו</td><td class="src">${t.open ? `<span class="red">${t.open} מ' נשארים פתוחים</span>` : `<span class="green">כל ${tw} המטרים נסגרים</span>`}</td><td class="n big">${money(t.total)}</td></tr></tfoot></table></div>
       </div>
@@ -330,7 +331,13 @@ budget() {
           <div class="bars">${alts.map(a => `<div class="barrow"><div class="lbl"><span>${a.name} · נסגרים ${a.closed} מ' מתוך ${tw}</span><b>${money(a.total)}</b></div><div class="bb"><span data-w="${a.total / max * 100}%" style="width:0;background:${a.k === "flag" ? "var(--corten)" : a.k === "flow" ? "var(--green)" : "var(--sea)"}"></span></div></div>`).join("")}</div>
           <p class="insight">חלופה א נותנת <b>עמדה אחת חזקה</b> ומשאירה ${alts[0].open} מ' פתוחים. חלופה ב <b>סוגרת את כל החומה</b> בפחות כסף.</p>
         </div>
-        ${b.quotes.map(x => `<div class="quote-card"><span class="qh">הצעת מחיר · פתח ${x.opening || "?"} בלבד</span><b class="amt">${money(x.amount)}</b> ${x.vat ? "כולל מע\"מ" : ""} · ${dateHe(x.date)}<br><b>${esc(x.vendor)}</b><br>${esc(x.item)}<br><span class="red">לא כולל: ${esc(x.excl)}</span>${x.url ? `<br><a href="${esc(x.url)}" target="_blank" rel="noopener">למסמך ההצעה</a>` : ""}</div>`).join("")}
+        <div class="quotes"><h3>הצעות מחיר: אחת לכל פתח</h3>
+        ${[...b.quotes].sort((x, y) => (x.stage || 9) - (y.stage || 9)).map(x => `<div class="quote-card ${x.status === "done" ? "done" : ""}">
+          <span class="qh">הצעה ${x.stage || "?"} · ${x.status === "done" ? "מומשה" : "מוצעת"} · פתח ${x.opening || "?"}${x.opening ? ` (${S.openings.find(o => o.id === x.opening)?.width} מ')` : ""}</span>
+          <b class="amt">${x.amount ? money(x.amount) : "סכום לא נמצא"}</b> ${x.amount && x.vat ? "כולל מע\"מ · " : ""}${dateHe(x.date)}<br>
+          <b>${esc(x.vendor)}</b><br>${esc(x.item)}
+          ${x.excl ? `<br><span class="red">לא כולל: ${esc(x.excl)}</span>` : ""}${x.note ? `<br><span class="mute">${esc(x.note)}</span>` : ""}
+          ${x.url ? `<br><a href="${esc(x.url)}" target="_blank" rel="noopener">למקור</a>` : ""}</div>`).join("")}</div>
         <details class="panel est"><summary><span>אומדן כללי 2025, לכל החומה יחד</span><b>${money(b.estimateTotal)}</b></summary>
           <p class="mute">זה אומדן כולל מהמצגת, לא לפי פתח. מחירי היחידה שלו משמשים את המחשבון.</p>
           <table><thead><tr><th>רכיב</th><th class="n">כמות</th><th class="n">ליחידה</th><th class="n">סה"כ</th></tr></thead>

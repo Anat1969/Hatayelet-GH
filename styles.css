@@ -187,6 +187,7 @@ td.big{font-family:var(--f-h);font-size:26px;font-weight:400}
 .onum{width:28px;height:28px;display:inline-grid;place-items:center;color:#fff;font-family:var(--f-h);font-weight:500}
 .mute{color:var(--mute)} .red{color:var(--red);font-weight:600} .green{color:var(--green);font-weight:600}
 .bside{display:flex;flex-direction:column;gap:var(--gap);min-height:0;overflow:auto;padding:2px}
+.bside>*{flex:none}
 .compare{display:flex;flex-direction:column;gap:12px}
 .compare h3{font-size:22px}
 .bars{display:flex;flex-direction:column;gap:12px}
@@ -196,6 +197,10 @@ td.big{font-family:var(--f-h);font-size:26px;font-weight:400}
 .barrow .bb span{position:absolute;inset:0 0 0 auto;transition:width 1s cubic-bezier(.2,.8,.2,1)}
 .insight{font-family:var(--f-h);font-size:18px;line-height:1.4;margin:0}
 .quote-card{border-inline-start:3px solid var(--corten);padding:10px 14px;background:var(--card);box-shadow:var(--sh);font-size:14px}
+.quotes{display:flex;flex-direction:column;gap:10px}
+.quotes h3{font-size:20px}
+.quote-card.done{border-inline-start-color:var(--green)}
+.quote-card.done .qh{color:var(--green)}
 .quote-card .qh{display:block;font-size:12px;font-weight:600;color:var(--corten)}
 .quote-card b.amt{font-family:var(--f-h);font-size:22px;font-weight:500}
 .est summary{display:flex;justify-content:space-between;cursor:pointer;font-family:var(--f-h);font-size:17px;list-style:none}
