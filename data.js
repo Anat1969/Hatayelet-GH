@@ -1,7 +1,7 @@
 // נתוני המקור של המשימה. נאספו מקנבה, מדרייב ומג'ימייל ב-04.12.2026.
 // k: fact = עובדה ממסמך, interp = פרשנות שלנו, assume = הנחה לאימות.
 window.SEED = {
-  version: 1,
+  version: 3,
   meta: {
     title: "הפתחים בחומת החולות",
     place: "טיילת משה דיין, אשדוד",
@@ -12,7 +12,7 @@ window.SEED = {
     goal: "מחסום תפעולי לחול, וחיבור ויזואלי עם הים.",
     decision: [
       "אישור המשך: מעמדה בודדת לרצף של חמש עמדות באותה שפה עיצובית.",
-      "הכרעה תקציבית: הצעת המחיר לפתח אחד גבוהה מהאומדן לכל החמישה.",
+      "בחירה בין שתי חלופות: עמדת דגל בפתח 1, או רצף פשוט שסוגר את כל החמישה.",
       "שיפוץ החומה הקיימת לפני ההרכבה, באחריות אגף נטיעות ותחזוקה."
     ]
   },
@@ -24,8 +24,15 @@ window.SEED = {
     open:    { label: "פתוח, אין פתרון",    color: "#B5543C" }
   },
 
+  // קו החומה על תמונת הלוויין, מדרום לצפון. מיקום משוער לפי תצלום האוויר במצגת.
+  wall: [[31.800093,34.636631],[31.800777,34.636459],[31.801415,34.636309],[31.802054,34.636223],[31.802601,34.636245],[31.803075,34.636384],[31.803513,34.636652],[31.803896,34.637028],[31.80426,34.637403],[31.80457,34.63764]],
+
+  // מחשבון חלופות: הפתרון שנבחר לכל פתח. ברירת המחדל היא התכנון הנוכחי.
+  calc: { 1: "musicians", 2: "painting", 3: "balcony", 4: "frame", 5: "laser" },
+  wallRepairPerM: 300,
+
   openings: [
-    { id: 1, width: 6, x: 41.5, y: 66.7, photo: "assets/img/opening-1.jpg",
+    { id: 1, width: 6, lat: 31.800914, lng: 34.636427, photo: "assets/img/opening-1.jpg",
       status: "design", solution: "musicians",
       title: "עמדת נגני הרחוב",
       now: "פתח רחב, חול נכנס לטיילת. עצים בצד הצפוני.",
@@ -34,7 +41,7 @@ window.SEED = {
       owner: "החברה העירונית לפיתוח אשדוד",
       next: "החלטה על הזמנת עבודה. החומה, הריצוף ועבודות העפר לא כלולים בהצעה.",
       k: "assume", kNote: "שיוך ההצעה לפתח 1 מבוסס על התאמת האורך (6 מ'). לאמת." },
-    { id: 2, width: 3, x: 47.9, y: 51.9, photo: "assets/img/opening-2.jpg",
+    { id: 2, width: 3, lat: 31.801643, lng: 34.636288, photo: "assets/img/opening-2.jpg",
       status: "done", solution: "painting",
       title: "עמדת הציור, פיילוט ראשון",
       now: "הוצבו מסגרת קורטן, ספסל בטון ומתקן ציור עם גריד.",
@@ -43,7 +50,7 @@ window.SEED = {
       owner: "מנהל הנדסה",
       next: "הפעלה עם \"אומני אשדוד\": שלט הדרכה, ערכות ציור ואירוע פתיחה.",
       k: "assume", kNote: "הפיילוט הושלם (עובדה, מסמך 07.10.2026). המיקום בפתח 2 הוא הנחה לאימות." },
-    { id: 3, width: 22, x: 56.0, y: 40.7, photo: "assets/img/opening-3.jpg",
+    { id: 3, width: 22, lat: 31.802327, lng: 34.636234, photo: "assets/img/opening-3.jpg",
       status: "planned", solution: "balcony",
       title: "רצף מרפסות אל הים",
       now: "הפתח הארוך: 22 מ' בלי חומה, ליד עמוד תאורה.",
@@ -52,7 +59,7 @@ window.SEED = {
       owner: "מסגריית אילן ברוך (אומדן)",
       next: "תכנון מפורט ובחירת חומר: פלדה רגילה מול קורטן.",
       k: "interp", kNote: "8 יחידות של 3 מ' באומדן תואמות פתח של 22 מ'. פרשנות שלנו." },
-    { id: 4, width: 3, x: 69.5, y: 31.9, photo: "assets/img/opening-4.jpg",
+    { id: 4, width: 3, lat: 31.80313, lng: 34.636416, photo: "assets/img/opening-4.jpg",
       status: "planned", solution: "frame",
       title: "מסגרת נוף",
       now: "פתח צר, חול נכנס לשביל האופניים.",
@@ -61,7 +68,7 @@ window.SEED = {
       owner: "מסגריית אילן ברוך (אומדן)",
       next: "בחירת דגם מתוך שלוש המסגרות שבאומדן.",
       k: "assume", kNote: "שיוך הפתרון לפתח הוא הצעה לדיון." },
-    { id: 5, width: 3, x: 82.9, y: 27.0, photo: "assets/img/opening-5.jpg",
+    { id: 5, width: 3, lat: 31.803768, lng: 34.636899, photo: "assets/img/opening-5.jpg",
       status: "open", solution: "laser",
       title: "לראות דרך: חיתוך לייזר",
       now: "סגור זמנית בקיר לבן עם גרפיטי.",
@@ -72,28 +79,32 @@ window.SEED = {
       k: "assume", kNote: "שיוך הפתרון לפתח הוא הצעה לדיון." }
   ],
 
+  // price: עלות לפתח. fixed = סכום קבוע, perM = לפי יחידות של unitM מטר.
   solutions: [
-    { id: "painting", name: "עמדת ציור", sense: "ראייה, פעולה", level: "אקטיבי",
-      img: "assets/img/pilot-painting.jpg", cost: "8,000 ₪ ליחידה",
+    { id: "painting", name: "עמדת ציור", sense: "ראייה, יצירה", level: "פעיל",
+      img: "assets/img/pilot-painting.jpg", closes: true, price: { fixed: 8000 }, priceText: "8,000 ₪ ליחידה",
       text: "מסגרת עם גריד, שלישים או חתך זהב. מלמדת להתבונן בנוף." },
-    { id: "musicians", name: "עמדת נגני רחוב", sense: "שמיעה", level: "אקטיבי",
-      img: "assets/img/render-musicians.jpg", cost: "212,400 ₪ (הצעה)",
-      text: "מסגרת קורטן ענקית מול השקיעה. במה לנגנים ולקהל." },
+    { id: "musicians", name: "עמדת נגני רחוב", sense: "שמיעה", level: "פעיל",
+      img: "assets/img/render-frame.jpg", closes: true, price: { fixed: 212400 }, priceText: "212,400 ₪ (הצעה בפועל)",
+      text: "מסגרת קורטן 6 מ' מול השקיעה. במה לנגנים ולקהל." },
     { id: "balcony", name: "מרפסת קורטן", sense: "שהייה", level: "פסיבי",
-      img: "assets/img/sim-balcony.jpg", cost: "10,000 עד 20,000 ₪",
-      text: "מחסום חול פריק שהוא גם מרפסת אל הים. עובי 6 מ\"מ." },
+      img: "assets/img/sim-balcony.jpg", closes: true, price: { perM: 10000, unitM: 3 }, priceText: "10,000 ₪ ל-3 מ'",
+      text: "מחסום חול פריק שהוא גם מרפסת אל הים." },
     { id: "frame", name: "מסגרת נוף", sense: "ראייה", level: "פסיבי",
-      img: "assets/img/frames.jpg", cost: "10,000 ₪ ליחידה",
+      img: "assets/img/frame-view.jpg", closes: true, price: { fixed: 10000 }, priceText: "10,000 ₪ ליחידה",
       text: "ממסגרת את הים. נקודת עצירה וצילום." },
     { id: "laser", name: "חיתוך לייזר", sense: "ראייה", level: "ביניים",
-      img: "assets/img/render-frame.jpg", cost: "8,000 ₪ ליחידה",
+      img: "assets/img/frame-laser.jpg", closes: true, price: { fixed: 8000 }, priceText: "8,000 ₪ ליחידה",
       text: "רישום קבוע על הנוף, נראה דרך הפלדה." },
     { id: "light", name: "תאורת ירח", sense: "תאורה", level: "אווירה",
-      img: "assets/img/moon-light.jpg", cost: "10,000 עד 11,000 ₪",
-      text: "גוף תאורה סולרי, 16 גוונים. הופך את העמדה לאירוע בערב." },
+      img: "assets/img/moon-light.jpg", price: { fixed: 11000 }, priceText: "11,000 ₪",
+      text: "גוף תאורה סולרי, 16 גוונים. אירוע בערב." },
     { id: "bench", name: "ספסל בטון", sense: "שהייה", level: "ריהוט",
-      img: "assets/img/sim-bench.jpg", cost: "4,000 ₪ ליחידה",
-      text: "קו נקי, ישיבה דו צדדית, ממשיך את קו החומה." }
+      img: "assets/img/bench-product.jpg", price: { fixed: 4000 }, priceText: "4,000 ₪",
+      text: "קו נקי, ישיבה דו צדדית, ממשיך את קו החומה." },
+    { id: "tiles", name: "אריחי חומה מצוירים", sense: "ראייה", level: "חידוש",
+      img: "assets/img/tiles-painted.jpg", price: { fixed: 5000 }, priceText: "100 ₪ לאריח",
+      text: "נגיעה מחודשת בחומה הקיימת: ציור ים בתוך המסגרות." }
   ],
 
   budget: {
@@ -133,12 +144,12 @@ window.SEED = {
   ],
 
   materials: [
-    { id: "m1", type: "canva", title: "הפתחים בחומת החולות, מצגת 5 שקפים", url: "https://www.canva.com/d/7v0okc8dPE4ap6_", date: "2026-09-01" },
+    { id: "m1", type: "canva", thumb: "assets/img/th/m1.jpg", title: "הפתחים בחומת החולות, מצגת 5 שקפים", url: "https://www.canva.com/d/7v0okc8dPE4ap6_", date: "2026-09-01" },
     { id: "m2", type: "canva", title: "מסמך: מטיילת של מעבר לטיילת של שהייה", url: "https://www.canva.com/d/27EXtAgF0HV0dl_", date: "2026-10-07" },
-    { id: "m3", type: "canva", title: "מצגת: משימה – הטיילת (34 שקפים, אומדן)", url: "https://www.canva.com/d/HoOlKY_nKo8Be5V", date: "2025-05-20" },
-    { id: "m4", type: "canva", title: "מצגת: הטיילת – סופי (40 שקפים)", url: "https://www.canva.com/d/jrQ_bVa-5ac0xHI", date: "2025-07-17" },
-    { id: "m5", type: "canva", title: "פרויקט: טיילת משה דיין, דף אחד", url: "https://www.canva.com/d/n-VTclBOUQ2W0_0", date: "2026-09-01" },
-    { id: "m6", type: "canva", title: "מצגת: הטיילת משה דיין", url: "https://www.canva.com/d/slbf-qzq7mMeP58", date: "2025-06-18" },
+    { id: "m3", type: "canva", thumb: "assets/img/th/m3.jpg", title: "מצגת: משימה – הטיילת (34 שקפים, אומדן)", url: "https://www.canva.com/d/HoOlKY_nKo8Be5V", date: "2025-05-20" },
+    { id: "m4", type: "canva", thumb: "assets/img/th/m4.jpg", title: "מצגת: הטיילת – סופי (40 שקפים)", url: "https://www.canva.com/d/jrQ_bVa-5ac0xHI", date: "2025-07-17" },
+    { id: "m5", type: "canva", thumb: "assets/img/th/m5.jpg", title: "פרויקט: טיילת משה דיין, דף אחד", url: "https://www.canva.com/d/n-VTclBOUQ2W0_0", date: "2026-09-01" },
+    { id: "m6", type: "canva", thumb: "assets/img/th/m6.jpg", title: "מצגת: הטיילת משה דיין", url: "https://www.canva.com/d/slbf-qzq7mMeP58", date: "2025-06-18" },
     { id: "m7", type: "drive", title: "הצעת מחיר אל-בר, מיצב אמנותי, 212,400 ₪", url: "https://drive.google.com/file/d/1GSRUHLVVYXkpe1ypw8-A638qj8I3RriT/view", date: "2026-12-03" },
     { id: "m8", type: "drive", title: "תיקיית Drive: טיילת משה דיין", url: "https://drive.google.com/drive/folders/1JBs-0Mm1HmGy4t-giIdQgxUZ5ZN8BlqL", date: "2026-12-03" },
     { id: "m9", type: "mail", title: "מייל: הטיילת – תוכנית פרקטית, ותשובת אילן בן-עדי", url: "https://mail.google.com/mail/#all/19534c04cc9e1257", date: "2025-02-23" },
@@ -148,8 +159,11 @@ window.SEED = {
     { id: "m13", type: "image", title: "הדמיית עמדת נגני הרחוב", url: "assets/img/render-musicians.jpg", date: "2026-09-01" },
     { id: "m14", type: "image", title: "מצב קיים: הטיילת מהאוויר", url: "assets/img/existing.jpg", date: "2025-05-20" },
     { id: "m15", type: "image", title: "הכנות: שיפוץ החומה", url: "assets/img/wall-repair.jpg", date: "2025-05-20" },
-    { id: "m16", type: "image", title: "אריחי חומה מצוירים", url: "assets/img/tiles.jpg", date: "2025-05-20" },
-    { id: "m17", type: "image", title: "טבלת האומדן המקורית", url: "assets/img/estimate-table.jpg", date: "2025-05-20" },
+    { id: "m16", type: "image", title: "אריחי החומה הקיימים", url: "assets/img/tiles.jpg", date: "2025-05-20" },
+    { id: "m17", type: "image", title: "אריחי חומה מצוירים", url: "assets/img/tiles-painted.jpg", date: "2025-05-20" },
+    { id: "m19", type: "image", title: "הכנות: החומה אחרי שיפוץ", url: "assets/img/wall-repair-2.jpg", date: "2025-05-20" },
+    { id: "m20", type: "image", title: "הדמיה: ספסל ומרפסת", url: "assets/img/sim-bench.jpg", date: "2025-05-20" },
+    { id: "m21", type: "image", title: "הדמיית מסגרת הקורטן בשקיעה", url: "assets/img/render-frame.jpg", date: "2026-09-01" },
     { id: "m18", type: "image", title: "הדמיה: מרפסת בשקיעה", url: "assets/img/sim-dusk.jpg", date: "2025-05-20" }
   ],
 

@@ -5,14 +5,15 @@ const SB_KEY = "sb_publishable_1KSwG6rqTzBSHmI2RxX6Fw_EEcuKzk3";
 const LS = "hatayelet-state-v1";
 
 const TABS = [
-  ["cover", "כריכה"], ["mission", "המשימה"], ["map", "המפה"], ["solutions", "פתרונות"],
+  ["cover", "כריכה"], ["mission", "הבעיה"], ["vision", "הפתרון"], ["map", "מעקב"], ["solutions", "רכיבים"],
   ["budget", "תקציב"], ["timeline", "ציר זמן"], ["materials", "חומרים"], ["contacts", "אנשי קשר"]
 ];
 const K = { fact: "עובדה", interp: "פרשנות", assume: "הנחה לאימות" };
 const MTYPES = { canva: "קנבה", drive: "דרייב", mail: "מייל", image: "תמונה", video: "סרטון", doc: "מסמך", link: "קישור" };
 
 let S = clone(window.SEED);
-let ui = { tab: "cover", sel: 2, solHi: null, mFilter: "all" };
+let ui = { tab: "cover", sel: 2, mFilter: "all", view: {} };
+let lmap = null;
 const $ = (q, el = document) => el.querySelector(q);
 const app = $("#app");
 
@@ -72,6 +73,81 @@ function stats() {
 const stColor = st => S.statuses[st]?.color || "#999";
 const stLabel = st => S.statuses[st]?.label || st;
 const solName = id => S.solutions.find(s => s.id === id)?.name || "";
+const sumW = () => S.openings.reduce((a, x) => a + Number(x.width || 0), 0);
+
+/* ---------- מחשבון החלופות ---------- */
+const PRESETS = {
+  flag: { name: "חלופה א: עמדת דגל", pick: { 1: "musicians", 2: "painting", 3: "none", 4: "none", 5: "none" } },
+  flow: { name: "חלופה ב: רצף פשוט", pick: { 1: "frame", 2: "painting", 3: "balcony", 4: "frame", 5: "laser" } },
+  plan: { name: "התכנון הנוכחי", pick: null }
+};
+function presetPick(k) { return PRESETS[k].pick || Object.fromEntries(S.openings.map(o => [o.id, o.solution])); }
+// עלות פתח אחד לפי הפתרון שנבחר. פתח שכבר בוצע באותו פתרון לא עולה עוד.
+function costOf(o, solId) {
+  if (!solId || solId === "none") return { amt: 0, src: "" };
+  if (o.status === "done" && o.solution === solId) return { amt: 0, src: "בוצע" };
+  const s = S.solutions.find(x => x.id === solId); if (!s?.price) return { amt: 0, src: "" };
+  const p = s.price;
+  const amt = p.perM ? Math.ceil(o.width / p.unitM) * p.perM : p.fixed;
+  const q = S.budget.quotes.find(x => x.opening === o.id && solId === "musicians");
+  return { amt, src: q ? "הצעה בפועל" : "אומדן 2025", k: q ? "fact" : "interp", units: p.perM ? Math.ceil(o.width / p.unitM) : 0 };
+}
+function calcTotal(pick) {
+  let sum = 0, closed = 0;
+  S.openings.forEach(o => { const id = pick[o.id]; if (id && id !== "none") closed += Number(o.width); sum += costOf(o, id).amt; });
+  const repair = sumW() * (S.wallRepairPerM || 0);
+  return { sum, repair, total: sum + repair, closed, open: sumW() - closed };
+}
+
+/* ---------- מפת לוויין ---------- */
+const DEG = lat => ({ lat: 1 / 111320, lng: 1 / (111320 * Math.cos(lat * Math.PI / 180)) });
+// המקטע של כל פתח לאורך קו החומה, באורך הרוחב שלו במטרים
+function segOf(o) {
+  const w = S.wall, d = DEG(o.lat); let best = null, bd = Infinity;
+  for (let i = 0; i < w.length - 1; i++) {
+    const [a, b] = [w[i], w[i + 1]];
+    const ax = (a[1] - o.lng) / d.lng, ay = (a[0] - o.lat) / d.lat, bx = (b[1] - o.lng) / d.lng, by = (b[0] - o.lat) / d.lat;
+    const dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, -(ax * dx + ay * dy) / (dx * dx + dy * dy)));
+    const dist = Math.hypot(ax + t * dx, ay + t * dy);
+    if (dist < bd) { bd = dist; const L = Math.hypot(dx, dy); best = [dx / L, dy / L]; }
+  }
+  const h = o.width / 2;
+  return [[o.lat - best[1] * h * d.lat, o.lng - best[0] * h * d.lng], [o.lat + best[1] * h * d.lat, o.lng + best[0] * h * d.lng]];
+}
+function mountMap(mode) {
+  const el = $("#lmap");
+  if (lmap) { lmap.remove(); lmap = null; }
+  if (!el || !window.L) return;
+  const m = L.map(el, { zoomControl: true, attributionControl: true, scrollWheelZoom: true, maxZoom: 20 });
+  lmap = m;
+  const bounds = L.latLngBounds(S.wall), saved = ui.view[mode];
+  if (saved) m.setView(saved.c, saved.z, { animate: false });
+  else {
+    m.setView([31.80, 34.66], 13, { animate: false });
+    setTimeout(() => lmap === m && m.flyToBounds(bounds, { padding: [50, 50], maxZoom: 19, duration: 2.4 }), 500);
+  }
+  L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+    { maxNativeZoom: 19, maxZoom: 20, attribution: "Esri World Imagery" }).addTo(m);
+  L.control.scale({ metric: true, imperial: false, position: "bottomleft" }).addTo(m);
+  L.polyline(S.wall, { color: "#F4EDE2", weight: 5, opacity: .95 }).addTo(m);
+  S.openings.forEach(o => {
+    const col = mode === "problem" ? "#D9452B" : stColor(o.status);
+    L.polyline(segOf(o), { color: "#fff", weight: 15, opacity: .9, lineCap: "butt" }).addTo(m);
+    const seg = L.polyline(segOf(o), { color: col, weight: 11, opacity: 1, lineCap: "butt" }).addTo(m);
+    const sel = mode === "track" && o.id === ui.sel;
+    seg.bindTooltip(`<b>${o.id}</b> · ${o.width} מ'`, { permanent: true, direction: "right", offset: [12, 0], className: "otip" + (sel ? " sel" : "") });
+    const hit = L.circleMarker([o.lat, o.lng], { radius: 16, opacity: 0, fillOpacity: 0 }).addTo(m);
+    const pick = () => { if (mode === "track") { ui.sel = o.id; render(); } else flyTo(o.id); };
+    seg.on("click", pick); hit.on("click", pick);
+  });
+  L.marker([31.8015, 34.6300], { interactive: false, icon: L.divIcon({ className: "sea-tag", html: "הים התיכון", iconSize: null }) }).addTo(m);
+  m.on("moveend", () => { ui.view[mode] = { c: m.getCenter(), z: m.getZoom() }; });
+}
+function flyTo(id) {
+  const o = S.openings.find(x => x.id === id); if (!o || !lmap) return;
+  lmap.flyTo([o.lat, o.lng], 20, { duration: 1.2 });
+  document.querySelectorAll("[data-fly]").forEach(b => b.classList.toggle("on", +b.dataset.fly === id));
+}
 
 /* ---------- ניווט ---------- */
 function renderTabs() {
@@ -83,6 +159,7 @@ function go(tab) {
   if (location.hash !== "#" + tab) history.replaceState(null, "", "#" + tab);
   render();
 }
+let keepScroll = false;
 function render() {
   renderTabs();
   app.innerHTML = VIEWS[ui.tab]();
@@ -90,7 +167,9 @@ function render() {
   const i = TABS.findIndex(t => t[0] === ui.tab);
   $("#presentPos").textContent = `${i + 1} / ${TABS.length}  ${TABS[i][1]}`;
   if (ui.tab === "budget") requestAnimationFrame(() => document.querySelectorAll(".bb span").forEach(s => s.style.width = s.dataset.w));
-  window.scrollTo(0, 0);
+  mountMap(ui.tab === "mission" ? "problem" : ui.tab === "map" ? "track" : null);
+  if (!keepScroll) window.scrollTo(0, 0);
+  keepScroll = false;
 }
 
 /* ---------- מסכים ---------- */
@@ -117,36 +196,52 @@ cover() {
 },
 
 mission() {
+  const tw = sumW();
   return `<section class="view">
-    <div class="head"><div><div class="kicker">המשימה</div>
-      <h1>לסגור את החומה, <mark>ולפתוח אותה לים</mark></h1>
-      <p>${ed("meta.mandate")}</p></div></div>
+    <div class="head"><div><div class="kicker">הבעיה, לפני הפתרון</div>
+      <h1>חמישה פתחים, <b>${tw} מטר</b>, <mark>החול נכנס לטיילת</mark></h1>
+      <p>${ed("meta.mandate")} המיקום של כל פתח על המפה משוער, לפי תצלום האוויר במצגת. האורכים מהמצגת.</p></div>
+      <button class="btn primary" data-go="vision">לפתרון</button></div>
+    <div class="problem">
+      <div class="lmap-wrap"><div id="lmap" dir="ltr" aria-label="מפת לוויין של הטיילת והפתחים"></div>
+        <div class="map-key"><span><i style="background:#D9452B"></i>פתח בחומה, באורך אמיתי</span><span><i style="background:#F4EDE2"></i>חומת החולות</span>${kTag("assume")}<span>מיקום משוער</span></div></div>
+      <div class="problem-side">
+        <div class="panel prob"><h3>מה קורה היום</h3>
+          <p><b>החול נכנס</b> דרך הפתחים לטיילת ולשביל האופניים. ניקוי חוזר, מכשול לרוכבים.</p>
+          <p>אנשים <b>עוברים ולא נעצרים</b>: הטיילת ניצבת לים, לא פונה אליו.</p></div>
+        <div class="olist">${S.openings.map(o => `<button class="orow" data-fly="${o.id}">
+          <span class="fr"><img src="${o.photo}" alt="פתח ${o.id}, המצב הקיים"></span>
+          <span class="on">${o.id}</span><span class="ow"><b>${o.width} מ'</b>${esc(o.now)}</span></button>`).join("")}</div>
+      </div>
+    </div></section>`;
+},
+
+vision() {
+  return `<section class="view">
+    <div class="head"><div><div class="kicker">הפתרון</div>
+      <h1>מחסום לחול <mark>שמזמין לעצור</mark></h1>
+      <p>כל פתח הופך לעמדת שהייה באותה שפה: פלדת קורטן ובטון, עמידים לרסס מלח.</p></div>
+      <button class="btn" data-go="budget">לשתי החלופות</button></div>
     <div class="mission">
       <div class="mission-main">
         <div class="triad">
           <div class="panel"><h3>החזון</h3><p>${ed("meta.vision")}</p></div>
           <div class="panel"><h3>המטרה</h3><p>${ed("meta.goal")}</p></div>
-          <div class="panel"><h3>הקונספט</h3><p>כל פתח הופך לעמדת שהייה לתרבות.</p></div>
-        </div>
-        <div class="pb">
-          <div class="panel prob"><h3>הבעיה: <b>תסמונת המעבר המהיר</b></h3>
-            <p>חמישה פתחים בחומה: <b>החול נכנס</b> לטיילת ולשביל האופניים.</p>
-            <p>אנשים עוברים, מצלמים ומסיימים. <b>דקות של עמידה</b>, זיכרון דהוי.</p></div>
-          <div class="panel sol"><h3>הפתרון: <b>מחסום שמזמין לעצור</b></h3>
+          <div class="panel sol"><h3>שלוש רמות מעורבות</h3>
             <div class="ladder">
-              <div><b>1</b><span><b>להתבונן</b>: מסגור הנוף, מעורבות פסיבית.</span></div>
-              <div><b>2</b><span><b>לראות דרך</b>: חיתוך לייזר, רישום קבוע על הנוף.</span></div>
-              <div><b>3</b><span><b>ליצור</b>: מתקני ציור ובמה לנגנים, מעורבות פעילה.</span></div>
+              <div><b>1</b><span><b>להתבונן</b>: מסגור הנוף.</span></div>
+              <div><b>2</b><span><b>לראות דרך</b>: חיתוך לייזר.</span></div>
+              <div><b>3</b><span><b>ליצור</b>: ציור ונגינה.</span></div>
             </div></div>
         </div>
-        <div class="senses">
-          <button class="sense" data-img="assets/img/pilot-painting.jpg" data-cap="ראייה: עמדת הציור, הפיילוט בשטח"><img src="assets/img/pilot-painting.jpg" alt=""><span>ראייה: לצייר את הים</span></button>
-          <button class="sense" data-img="assets/img/render-musicians.jpg" data-cap="שמיעה: עמדת נגני הרחוב, הדמיה"><img src="assets/img/render-musicians.jpg" alt=""><span>שמיעה: במה מול השקיעה</span></button>
-          <button class="sense" data-img="assets/img/moon-light.jpg" data-cap="תאורה: גוף תאורה &quot;ירח&quot;"><img src="assets/img/moon-light.jpg" alt=""><span>תאורה: אירוע בערב</span></button>
-        </div>
+        <div class="senses">${[
+          ["assets/img/pilot-painting.jpg", "ראייה: לצייר את הים", "הפיילוט בשטח, פתח 2"],
+          ["assets/img/render-frame.jpg", "שמיעה: במה מול השקיעה", "הדמיה, פתח 1"],
+          ["assets/img/moon-light.jpg", "תאורה: אירוע בערב", "גוף תאורה \"ירח\""]
+        ].map(([src, t, c]) => `<button class="sense" data-img="${src}" data-cap="${esc(t)}"><span class="fr"><img src="${src}" alt="${esc(t)}"></span><b>${esc(t)}</b><small>${esc(c)}</small></button>`).join("")}</div>
       </div>
       <div class="mission-side">
-        <div class="video"><video src="assets/video/im-haya-efshar.mp4" poster="assets/img/video-poster.jpg" controls preload="metadata" playsinline></video></div>
+        <video class="vid" src="assets/video/im-haya-efshar.mp4" poster="assets/img/video-poster.jpg" controls preload="metadata" playsinline></video>
         <div class="panel decision"><h3>מה נדרש מראש העיר</h3>
           <ol>${S.meta.decision.map((d, i) => `<li>${ed("meta.decision." + i)}</li>`).join("")}</ol></div>
       </div>
@@ -157,7 +252,6 @@ map() {
   const st = stats();
   const o = S.openings.find(x => x.id === ui.sel) || S.openings[0];
   const idx = S.openings.indexOf(o);
-  const pts = S.openings.map(x => `${x.x},${x.y}`).join(" ");
   return `<section class="view">
     <div class="head"><div><div class="kicker">המפה</div>
       <h1>חמישה פתחים, <b>${st.total} מטר</b>, ${st.done} נסגרו</h1>
@@ -165,12 +259,7 @@ map() {
       <div class="legend">${Object.entries(S.statuses).map(([k, v]) => `<span><i style="background:${v.color}"></i>${v.label}</span>`).join("")}</div></div>
     <div class="mapview">
       <div class="map-col">
-        <div class="map">
-          <img src="assets/img/aerial.jpg" alt="טיילת משה דיין מהאוויר">
-          <span class="sea-label">הים התיכון</span>
-          <svg class="route" viewBox="0 0 100 100" preserveAspectRatio="none"><polyline points="${pts}" fill="none" stroke="#fff" stroke-width=".5" stroke-dasharray="1.2 1" vector-effect="non-scaling-stroke" style="stroke-width:2"/></svg>
-          ${S.openings.map(x => `<button class="pin ${x.status} ${x.id === o.id ? "sel" : ""}" style="left:${x.x}%;top:${x.y}%;background:${stColor(x.status)}" data-sel="${x.id}" data-w="${x.width} מ'" aria-label="פתח ${x.id}">${x.id}</button>`).join("")}
-        </div>
+        <div class="lmap-wrap"><div id="lmap" dir="ltr" aria-label="מפת לוויין: מצב כל פתח"></div></div>
         <div class="panel strip">
           <div class="strip-top"><h3>רצף החומה, מדרום לצפון</h3><span class="legend">רוחב כל מקטע לפי אורך הפתח</span></div>
           <div class="track">${S.openings.map(x => `<button class="seg ${x.id === o.id ? "sel" : ""}" data-sel="${x.id}" style="flex:${x.width};background:${stColor(x.status)}" title="${esc(x.title)}">${x.id} · ${x.width} מ'</button>`).join("")}</div>
@@ -178,7 +267,7 @@ map() {
         </div>
       </div>
       <article class="panel detail">
-        <div class="ph" data-img="${o.photo}" data-cap="פתח ${o.id}: המצב הקיים"><img src="${o.photo}" alt="פתח ${o.id}, המצב הקיים"><span class="tag" style="background:${stColor(o.status)}">${stLabel(o.status)}</span></div>
+        <div class="ph fr" data-img="${o.photo}" data-cap="פתח ${o.id}: המצב הקיים"><img src="${o.photo}" alt="פתח ${o.id}, המצב הקיים"><span class="tag" style="background:${stColor(o.status)}">${stLabel(o.status)}</span></div>
         <div class="body">
           <div><div class="w">פתח ${o.id} · ${o.width} מ' · ${esc(solName(o.solution))}</div>
           <h2>${ed(`openings.${idx}.title`)}</h2></div>
@@ -198,41 +287,55 @@ solutions() {
   const used = id => S.openings.filter(o => o.solution === id);
   return `<section class="view">
     <div class="head"><div><div class="kicker">פתרונות היישום</div>
-      <h1>שפה אחת, <b>${S.solutions.length} רכיבים</b>, שלוש רמות מעורבות</h1>
-      <p>פלדת קורטן ובטון: עמידים לרסס מלח, ממשיכים את קו החומה. לחיצה על רכיב מציגה איפה הוא מתוכנן.</p></div></div>
+      <h1>שפה אחת, <b>${S.solutions.length} רכיבים</b></h1>
+      <p>פלדת קורטן ובטון: עמידים לרסס מלח, ממשיכים את קו החומה. שיוך רכיב לפתח הוא הנחה עד אישור אדריכלית העיר. לחיצה על רכיב מציגה את הפתח שלו.</p></div></div>
     <div class="sol-grid">${S.solutions.map((s, i) => `
-      <button class="sol-card ${i === 0 ? "lead" : ""}" data-solgo="${s.id}">
-        <div class="im"><img src="${s.img}" alt="${esc(s.name)}" loading="lazy"></div>
-        <div class="tx"><h3>${esc(s.name)}</h3><div class="meta">${esc(s.sense)} · ${esc(s.level)} · ${esc(s.cost)}</div>
+      <button class="sol-card" data-solgo="${s.id}">
+        <span class="fr"><img src="${s.img}" alt="${esc(s.name)}" loading="lazy"></span>
+        <h3>${esc(s.name)}</h3>
+        <span class="meta">${esc(s.sense)} · ${esc(s.level)} · ${esc(s.priceText || "")}</span>
         <p>${esc(s.text)}</p>
-        ${used(s.id).length ? `<div class="where">בפתח: <span class="chips">${used(s.id).map(o => `<i style="background:${stColor(o.status)}">${o.id}</i>`).join("")}</span></div>` : ""}</div>
+        <span class="where">${used(s.id).length ? `בפתח: <span class="chips">${used(s.id).map(o => `<i style="background:${stColor(o.status)}">${o.id}</i>`).join("")}</span>` : "רכיב משלים, לא שויך לפתח"}</span>
       </button>`).join("")}
     </div></section>`;
 },
 
 budget() {
-  const b = S.budget;
-  const q = b.quotes.reduce((a, x) => a + Number(x.amount || 0), 0);
-  const max = Math.max(b.estimateTotal, q, 1);
+  const b = S.budget, pick = S.calc || presetPick("plan"), t = calcTotal(pick), tw = sumW();
+  const closers = S.solutions.filter(x => x.closes);
+  const alts = Object.entries(PRESETS).map(([k, p]) => ({ k, name: p.name, ...calcTotal(presetPick(k)) }));
+  const max = Math.max(...alts.map(a => a.total), t.total, 1);
+  const same = k => JSON.stringify(presetPick(k)) === JSON.stringify(pick);
   return `<section class="view">
-    <div class="head"><div><div class="kicker">תקציב והצעות מחיר</div>
-      <h1><mark>הצעה לפתח אחד ≈ האומדן לכל החמישה</mark></h1>
-      <p>האומדן המקורי: <b>${money(b.estimateTotal)}</b> לחמשת הפתחים. ההצעה של אל-בר: <b>${money(b.quotes[0]?.amount)}</b> לעמדה אחת של 6 מ'.</p></div>
+    <div class="head"><div><div class="kicker">תקציב לפי פתח</div>
+      <h1>כל פתח בנפרד: <mark>שתי חלופות להחלטה</mark></h1>
+      <p>פתח 1 מתומחר לפי הצעת מחיר בפועל. שאר הפתחים לפי מחירי היחידה מהאומדן של 2025. בוחרים פתרון לכל פתח והסכום מתעדכן.</p></div>
       <button class="btn edit-only" data-act="addQuote">הוספת הצעת מחיר</button></div>
     <div class="budget">
-      <div class="panel tbl-wrap">
-        <table><thead><tr><th>#</th><th>רכיב</th><th>פירוט</th><th>ספק</th><th class="n">כמות</th><th class="n">ליחידה</th><th class="n">סה"כ</th></tr></thead>
-        <tbody>${b.estimate.map((r, i) => `<tr><td>${i + 1}</td><td><b>${esc(r.item)}</b></td><td>${esc(r.detail)}</td><td>${esc(r.vendor)}</td><td class="n">${r.qty}</td><td class="n">${money(r.unit)}</td><td class="n">${money(r.total)}</td></tr>`).join("")}</tbody>
-        <tfoot><tr><td></td><td colspan="5">סה"כ אומדן, ${esc(b.estimateSource)}</td><td class="n">${money(b.estimateTotal)}</td></tr></tfoot></table>
+      <div class="panel calc">
+        <div class="calc-top"><h3>מחשבון החלופות</h3>
+          <div class="presets">${Object.entries(PRESETS).map(([k, p]) => `<button data-preset="${k}" class="${same(k) ? "on" : ""}">${p.name}</button>`).join("")}</div></div>
+        <div class="tbl-wrap"><table class="ctable"><thead><tr><th>פתח</th><th class="n">רוחב</th><th>פתרון</th><th>מקור המחיר</th><th class="n">עלות</th></tr></thead>
+        <tbody>${S.openings.map(o => { const c = costOf(o, pick[o.id]); return `<tr>
+          <td><span class="onum" style="background:${stColor(o.status)}">${o.id}</span></td><td class="n">${o.width} מ'</td>
+          <td><select data-calc="${o.id}" aria-label="פתרון לפתח ${o.id}"><option value="none" ${pick[o.id] === "none" ? "selected" : ""}>נשאר פתוח</option>${closers.map(x => `<option value="${x.id}" ${pick[o.id] === x.id ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select></td>
+          <td class="src">${c.src}${c.units ? ` · ${c.units} יחידות של 3 מ'` : ""}${c.k ? kTag(c.k) : ""}</td>
+          <td class="n">${pick[o.id] === "none" ? "<span class=mute>0</span>" : c.src === "בוצע" ? "שולם" : money(c.amt)}</td></tr>`; }).join("")}
+          <tr class="sub"><td></td><td class="n">${tw} מ'</td><td>שיפוץ החומה הקיימת</td><td class="src">אומדן 2025, ${money(S.wallRepairPerM)} למטר ${kTag("interp")}</td><td class="n">${money(t.repair)}</td></tr></tbody>
+        <tfoot><tr><td colspan="3">סה"כ לחלופה הזו</td><td class="src">${t.open ? `<span class="red">${t.open} מ' נשארים פתוחים</span>` : `<span class="green">כל ${tw} המטרים נסגרים</span>`}</td><td class="n big">${money(t.total)}</td></tr></tfoot></table></div>
       </div>
-      <div class="panel compare">
-        <h3>אומדן מול הצעה בפועל</h3>
-        <div class="bars">
-          <div class="barrow"><div class="lbl"><span>אומדן, חמישה פתחים, 37 מ'</span><b>${money(b.estimateTotal)}</b></div><div class="bb"><span data-w="${b.estimateTotal / max * 100}%" style="width:0;background:var(--sea)"></span></div></div>
-          <div class="barrow"><div class="lbl"><span>הצעות שהתקבלו (${b.quotes.length})</span><b>${money(q)}</b></div><div class="bb"><span data-w="${q / max * 100}%" style="width:0;background:var(--corten)"></span></div></div>
+      <div class="bside">
+        <div class="panel compare">
+          <h3>השוואת החלופות</h3>
+          <div class="bars">${alts.map(a => `<div class="barrow"><div class="lbl"><span>${a.name} · נסגרים ${a.closed} מ' מתוך ${tw}</span><b>${money(a.total)}</b></div><div class="bb"><span data-w="${a.total / max * 100}%" style="width:0;background:${a.k === "flag" ? "var(--corten)" : a.k === "flow" ? "var(--green)" : "var(--sea)"}"></span></div></div>`).join("")}</div>
+          <p class="insight">חלופה א נותנת <b>עמדה אחת חזקה</b> ומשאירה ${alts[0].open} מ' פתוחים. חלופה ב <b>סוגרת את כל החומה</b> בפחות כסף.</p>
         </div>
-        <p class="insight">המשמעות: <b>האומדן מ-2025 לא מחזיק.</b> צריך לבחור: עמדת דגל אחת יקרה, או רצף פשוט יותר בכל הפתחים.</p>
-        ${b.quotes.map(x => `<div class="quote-card"><b class="amt">${money(x.amount)}</b> ${x.vat ? "כולל מע\"מ" : ""} · ${dateHe(x.date)}<br><b>${esc(x.vendor)}</b> · פתח ${x.opening || "?"}<br>${esc(x.item)}<br><span style="color:var(--red)">לא כולל: ${esc(x.excl)}</span>${x.url ? `<br><a href="${esc(x.url)}" target="_blank" rel="noopener">למסמך ההצעה</a>` : ""}</div>`).join("")}
+        ${b.quotes.map(x => `<div class="quote-card"><span class="qh">הצעת מחיר · פתח ${x.opening || "?"} בלבד</span><b class="amt">${money(x.amount)}</b> ${x.vat ? "כולל מע\"מ" : ""} · ${dateHe(x.date)}<br><b>${esc(x.vendor)}</b><br>${esc(x.item)}<br><span class="red">לא כולל: ${esc(x.excl)}</span>${x.url ? `<br><a href="${esc(x.url)}" target="_blank" rel="noopener">למסמך ההצעה</a>` : ""}</div>`).join("")}
+        <details class="panel est"><summary><span>אומדן כללי 2025, לכל החומה יחד</span><b>${money(b.estimateTotal)}</b></summary>
+          <p class="mute">זה אומדן כולל מהמצגת, לא לפי פתח. מחירי היחידה שלו משמשים את המחשבון.</p>
+          <table><thead><tr><th>רכיב</th><th class="n">כמות</th><th class="n">ליחידה</th><th class="n">סה"כ</th></tr></thead>
+          <tbody>${b.estimate.map(r => `<tr><td><b>${esc(r.item)}</b>${r.detail ? `<br><small class="mute">${esc(r.detail)}</small>` : ""}</td><td class="n">${r.qty}</td><td class="n">${money(r.unit)}</td><td class="n">${money(r.total)}</td></tr>`).join("")}</tbody></table>
+          <p class="mute">${esc(b.estimateSource)}</p></details>
         <div class="note">${kTag("fact")} ${esc(b.tabar)}</div>
       </div>
     </div></section>`;
@@ -257,27 +360,18 @@ timeline() {
 materials() {
   const f = ui.mFilter;
   const list = S.materials.filter(m => f === "all" || m.type === f).sort((a, b) => (b.date || "").localeCompare(a.date || ""));
-  const imgs = S.materials.filter(m => m.type === "image");
+  const thumb = m => m.thumb ? m.thumb : m.type === "image" ? m.url : m.type === "video" ? "assets/img/video-poster.jpg" : "";
   return `<section class="view">
     <div class="head"><div><div class="kicker">איסוף החומר</div>
-      <h1>כל החומר במקום אחד: <b>${S.materials.length} פריטים</b></h1>
-      <p>מקנבה, מדרייב ומהמייל. כל פריט נפתח במקור. פריט חדש נשמר מיד לכולם.</p></div>
-      <div class="filters">${[["all", "הכול"], ...Object.entries(MTYPES)].filter(([k]) => k === "all" || S.materials.some(m => m.type === k)).map(([k, v]) => `<button data-mf="${k}" class="${f === k ? "on" : ""}">${v}</button>`).join("")}</div></div>
-    <div class="mat">
-      <div class="panel" style="display:flex;flex-direction:column;gap:12px;min-height:0">
-        <div class="mlist">${list.map(m => `<a class="mitem" href="${esc(m.url)}" target="_blank" rel="noopener" ${m.type === "image" || m.type === "video" ? `data-img="${esc(m.url)}" data-cap="${esc(m.title)}" data-type="${m.type}"` : ""}>
-          <span class="ty">${MTYPES[m.type] || m.type}</span><span>${esc(m.title)}<br><span class="dt">${dateHe(m.date)}</span></span>
-          <span class="del edit-only" data-delm="${m.id}">מחיקה</span></a>`).join("")}</div>
-        <form class="addform" id="addMat">
-          <input name="title" placeholder="שם הפריט" required class="full">
-          <input name="url" placeholder="קישור (קנבה, דרייב, תמונה)" required class="full" dir="ltr">
-          <select name="type">${Object.entries(MTYPES).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select>
-          <button class="btn primary">הוספה לאוסף</button>
-        </form>
-      </div>
-      <div class="gallery">${imgs.map(m => `<button data-img="${esc(m.url)}" data-cap="${esc(m.title)}"><img src="${esc(m.url)}" alt="${esc(m.title)}" loading="lazy"><span>${esc(m.title)}</span></button>`).join("")}
-        <button data-img="assets/video/im-haya-efshar.mp4" data-type="video" data-cap="סרטון חזון: אם היה אפשר..."><img src="assets/img/video-poster.jpg" alt=""><span>סרטון: אם היה אפשר...</span></button></div>
-    </div></section>`;
+      <h1>כל החומר במקום אחד: <b>${list.length} ${f === "all" ? "פריטים" : "מתוך " + S.materials.length}</b></h1>
+      <p>מקנבה, מדרייב ומהמייל. תמונה וסרטון נפתחים כאן, השאר נפתח במקור.</p></div>
+      <div class="filters">${[["all", "הכול"], ...Object.entries(MTYPES)].filter(([k]) => k === "all" || S.materials.some(m => m.type === k)).map(([k, v]) => `<button data-mf="${k}" class="${f === k ? "on" : ""}">${v} <small>${k === "all" ? S.materials.length : S.materials.filter(m => m.type === k).length}</small></button>`).join("")}<button data-act="addMat">הוספה</button></div></div>
+    <div class="mgrid">${list.map(m => `<a class="mcard" href="${esc(m.url)}" target="_blank" rel="noopener" ${m.type === "image" || m.type === "video" ? `data-img="${esc(m.url)}" data-cap="${esc(m.title)}" data-type="${m.type}"` : ""}>
+      ${thumb(m) ? `<span class="fr"><img src="${esc(thumb(m))}" alt="" loading="lazy"></span>` : `<span class="fr doc t-${m.type}"><span>${MTYPES[m.type] || m.type}</span></span>`}
+      <span class="mt"><span class="ty">${MTYPES[m.type] || m.type}</span><span class="dt">${dateHe(m.date)}</span></span>
+      <span class="ti">${esc(m.title)}</span>
+      <span class="del edit-only" data-delm="${m.id}">מחיקה</span></a>`).join("")}</div>
+  </section>`;
 },
 
 contacts() {
@@ -336,13 +430,14 @@ const ACTS = {
   reset() { if (confirm("לשחזר את נתוני המקור? השינויים שנעשו יימחקו מהענן.")) { S = clone(window.SEED); save(); render(); } },
   addQuote() { drawer("הצעת מחיר חדשה", [["vendor", "ספק"], ["date", "תאריך", "date"], ["amount", "סכום בש\"ח", "number"], ["opening", "פתח (1 עד 5)", "number"], ["item", "תכולה", "area"], ["excl", "לא כולל"], ["url", "קישור למסמך"]], { date: new Date().toISOString().slice(0, 10), vat: true }, o => S.budget.quotes.push({ id: uid("q"), vat: true, ...o })); },
   addEvent() { drawer("אירוע חדש בציר הזמן", [["date", "תאריך", "date"], ["title", "כותרת"], ["text", "פירוט", "area"], ["status", "מצב", "sel:done=בוצע|planned=מתוכנן"], ["k", "רמת ידע", KSEL]], { date: new Date().toISOString().slice(0, 10), status: "planned", k: "fact" }, o => S.timeline.push(o)); },
+  addMat() { drawer("פריט חדש לאוסף", [["title", "שם הפריט"], ["url", "קישור (קנבה, דרייב, תמונה)"], ["type", "סוג", "sel:" + Object.entries(MTYPES).map(([k, v]) => k + "=" + v).join("|")], ["date", "תאריך", "date"]], { type: "link", date: new Date().toISOString().slice(0, 10) }, o => S.materials.push({ id: uid("m"), ...o })); },
   addContact() { drawer("איש קשר חדש", CFIELDS, { k: "fact" }, o => S.contacts.push({ id: uid("c"), ...o })); }
 };
 const CFIELDS = [["name", "שם"], ["role", "תפקיד במשימה"], ["org", "גוף"], ["email", "דוא\"ל", "email"], ["phone", "טלפון"], ["note", "הערה", "area"], ["k", "רמת ידע", KSEL]];
 
 /* ---------- אירועים ---------- */
 document.addEventListener("click", e => {
-  const t = e.target.closest("[data-go],[data-act],[data-sel],[data-status],[data-solgo],[data-mf],[data-delm],[data-img],[data-editc],[data-editev],[data-dir]");
+  const t = e.target.closest("[data-go],[data-act],[data-sel],[data-status],[data-solgo],[data-mf],[data-delm],[data-img],[data-editc],[data-editev],[data-dir],[data-fly],[data-preset]");
   if (!$("#menu").hidden && !e.target.closest("#menu,#logoBtn")) $("#menu").hidden = true;
   if (e.target.closest("#logoBtn")) { $("#menu").hidden = !$("#menu").hidden; return; }
   if (!t) return;
@@ -357,14 +452,13 @@ document.addEventListener("click", e => {
   else if (d.editc != null) { const i = +d.editc; drawer("עדכון איש קשר", CFIELDS, S.contacts[i], o => Object.assign(S.contacts[i], o), () => S.contacts.splice(i, 1)); }
   else if (d.editev != null) { const i = +d.editev; drawer("עדכון אירוע", [["date", "תאריך", "date"], ["title", "כותרת"], ["text", "פירוט", "area"], ["status", "מצב", "sel:done=בוצע|planned=מתוכנן"], ["k", "רמת ידע", KSEL]], S.timeline[i], o => Object.assign(S.timeline[i], o), () => S.timeline.splice(i, 1)); }
   else if (d.dir) { step(+d.dir); }
+  else if (d.fly) { flyTo(+d.fly); }
+  else if (d.preset) { S.calc = { ...presetPick(d.preset) }; save(); keepScroll = true; render(); }
   else if (d.img) { if (t.tagName === "A" && (e.metaKey || e.ctrlKey)) return; e.preventDefault(); lightbox(d.img, d.cap, d.type); }
 });
-document.addEventListener("submit", e => {
-  if (e.target.id !== "addMat") return;
-  e.preventDefault();
-  const o = Object.fromEntries(new FormData(e.target));
-  S.materials.push({ id: uid("m"), date: new Date().toISOString().slice(0, 10), ...o });
-  save(); render();
+document.addEventListener("change", e => {
+  const c = e.target.closest("[data-calc]"); if (!c) return;
+  S.calc = { ...(S.calc || presetPick("plan")), [c.dataset.calc]: c.value }; save(); keepScroll = true; render();
 });
 function lightbox(src, cap, type) {
   const l = $("#lightbox");
@@ -386,6 +480,7 @@ document.addEventListener("keydown", e => {
   else if (e.key.toLowerCase() === "p") ACTS.present();
   else if (e.key.toLowerCase() === "e") ACTS.edit();
   else if (ui.tab === "map" && /^[1-5]$/.test(e.key)) { ui.sel = +e.key; render(); }
+  else if (ui.tab === "mission" && /^[1-5]$/.test(e.key)) flyTo(+e.key);
 });
 $("#importFile").onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
