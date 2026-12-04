@@ -1,0 +1,166 @@
+// נתוני המקור של המשימה. נאספו מקנבה, מדרייב ומג'ימייל ב-04.12.2026.
+// k: fact = עובדה ממסמך, interp = פרשנות שלנו, assume = הנחה לאימות.
+window.SEED = {
+  version: 1,
+  meta: {
+    title: "הפתחים בחומת החולות",
+    place: "טיילת משה דיין, אשדוד",
+    owner: "אדריכלית העיר, מנהל הנדסה",
+    mandate: "משימת מנכ\"ל העירייה: סגירת חמשת הפתחים בחומת החולות לאורך הטיילת.",
+    quote: "טיילת ניצבת, לא פונה אל הגלים. הים מחכה.",
+    vision: "מטיילת של מעבר לטיילת של שהייה.",
+    goal: "מחסום תפעולי לחול, וחיבור ויזואלי עם הים.",
+    decision: [
+      "אישור המשך: מעמדה בודדת לרצף של חמש עמדות באותה שפה עיצובית.",
+      "הכרעה תקציבית: הצעת המחיר לפתח אחד גבוהה מהאומדן לכל החמישה.",
+      "שיפוץ החומה הקיימת לפני ההרכבה, באחריות אגף נטיעות ותחזוקה."
+    ]
+  },
+
+  statuses: {
+    done:    { label: "בוצע",              color: "#4F8A5B" },
+    design:  { label: "בתכנון, יש הצעה",    color: "#C98A2B" },
+    planned: { label: "מתוכנן",             color: "#5B7A99" },
+    open:    { label: "פתוח, אין פתרון",    color: "#B5543C" }
+  },
+
+  openings: [
+    { id: 1, width: 6, x: 41.5, y: 66.7, photo: "assets/img/opening-1.jpg",
+      status: "design", solution: "musicians",
+      title: "עמדת נגני הרחוב",
+      now: "פתח רחב, חול נכנס לטיילת. עצים בצד הצפוני.",
+      plan: "מסגרת פלדה וקורטן 6 על 2.5 מ', חיתוכי לייזר, ספסל בטון ויסודות.",
+      cost: 212400, costNote: "הצעת אל-בר מסגריה, 03.12.2026, כולל מע\"מ",
+      owner: "החברה העירונית לפיתוח אשדוד",
+      next: "החלטה על הזמנת עבודה. החומה, הריצוף ועבודות העפר לא כלולים בהצעה.",
+      k: "assume", kNote: "שיוך ההצעה לפתח 1 מבוסס על התאמת האורך (6 מ'). לאמת." },
+    { id: 2, width: 3, x: 47.9, y: 51.9, photo: "assets/img/opening-2.jpg",
+      status: "done", solution: "painting",
+      title: "עמדת הציור, פיילוט ראשון",
+      now: "הוצבו מסגרת קורטן, ספסל בטון ומתקן ציור עם גריד.",
+      plan: "פיילוט שהושלם. מזמין ציירים לצייר את הים ולהציג לאורך הטיילת.",
+      cost: null, costNote: "עלות הפיילוט לא נמצאה במקורות",
+      owner: "מנהל הנדסה",
+      next: "הפעלה עם \"אומני אשדוד\": שלט הדרכה, ערכות ציור ואירוע פתיחה.",
+      k: "assume", kNote: "הפיילוט הושלם (עובדה, מסמך 07.10.2026). המיקום בפתח 2 הוא הנחה לאימות." },
+    { id: 3, width: 22, x: 56.0, y: 40.7, photo: "assets/img/opening-3.jpg",
+      status: "planned", solution: "balcony",
+      title: "רצף מרפסות אל הים",
+      now: "הפתח הארוך: 22 מ' בלי חומה, ליד עמוד תאורה.",
+      plan: "רצף מרפסות קורטן פריקות (יחידות של 3 מ'), ספסלים ותאורת אווירה.",
+      cost: 80000, costNote: "אומדן: 8 מרפסות × 10,000 ₪ (פלדה רגילה). בקורטן: כפול",
+      owner: "מסגריית אילן ברוך (אומדן)",
+      next: "תכנון מפורט ובחירת חומר: פלדה רגילה מול קורטן.",
+      k: "interp", kNote: "8 יחידות של 3 מ' באומדן תואמות פתח של 22 מ'. פרשנות שלנו." },
+    { id: 4, width: 3, x: 69.5, y: 31.9, photo: "assets/img/opening-4.jpg",
+      status: "planned", solution: "frame",
+      title: "מסגרת נוף",
+      now: "פתח צר, חול נכנס לשביל האופניים.",
+      plan: "מסגרת שממסגרת את הים: התבוננות פסיבית ונקודת צילום.",
+      cost: 10000, costNote: "אומדן: מסגרת נוף, 10,000 ₪ ליחידה",
+      owner: "מסגריית אילן ברוך (אומדן)",
+      next: "בחירת דגם מתוך שלוש המסגרות שבאומדן.",
+      k: "assume", kNote: "שיוך הפתרון לפתח הוא הצעה לדיון." },
+    { id: 5, width: 3, x: 82.9, y: 27.0, photo: "assets/img/opening-5.jpg",
+      status: "open", solution: "laser",
+      title: "לראות דרך: חיתוך לייזר",
+      now: "סגור זמנית בקיר לבן עם גרפיטי.",
+      plan: "לוח קורטן בחיתוך לייזר: רישום קבוע על הנוף.",
+      cost: 8000, costNote: "אומדן: מתקן 8,000 ₪ ליחידה",
+      owner: "טרם נקבע",
+      next: "החלפת הקיר הזמני. לבחור רישום לחיתוך.",
+      k: "assume", kNote: "שיוך הפתרון לפתח הוא הצעה לדיון." }
+  ],
+
+  solutions: [
+    { id: "painting", name: "עמדת ציור", sense: "ראייה, פעולה", level: "אקטיבי",
+      img: "assets/img/pilot-painting.jpg", cost: "8,000 ₪ ליחידה",
+      text: "מסגרת עם גריד, שלישים או חתך זהב. מלמדת להתבונן בנוף." },
+    { id: "musicians", name: "עמדת נגני רחוב", sense: "שמיעה", level: "אקטיבי",
+      img: "assets/img/render-musicians.jpg", cost: "212,400 ₪ (הצעה)",
+      text: "מסגרת קורטן ענקית מול השקיעה. במה לנגנים ולקהל." },
+    { id: "balcony", name: "מרפסת קורטן", sense: "שהייה", level: "פסיבי",
+      img: "assets/img/sim-balcony.jpg", cost: "10,000 עד 20,000 ₪",
+      text: "מחסום חול פריק שהוא גם מרפסת אל הים. עובי 6 מ\"מ." },
+    { id: "frame", name: "מסגרת נוף", sense: "ראייה", level: "פסיבי",
+      img: "assets/img/frames.jpg", cost: "10,000 ₪ ליחידה",
+      text: "ממסגרת את הים. נקודת עצירה וצילום." },
+    { id: "laser", name: "חיתוך לייזר", sense: "ראייה", level: "ביניים",
+      img: "assets/img/render-frame.jpg", cost: "8,000 ₪ ליחידה",
+      text: "רישום קבוע על הנוף, נראה דרך הפלדה." },
+    { id: "light", name: "תאורת ירח", sense: "תאורה", level: "אווירה",
+      img: "assets/img/moon-light.jpg", cost: "10,000 עד 11,000 ₪",
+      text: "גוף תאורה סולרי, 16 גוונים. הופך את העמדה לאירוע בערב." },
+    { id: "bench", name: "ספסל בטון", sense: "שהייה", level: "ריהוט",
+      img: "assets/img/sim-bench.jpg", cost: "4,000 ₪ ליחידה",
+      text: "קו נקי, ישיבה דו צדדית, ממשיך את קו החומה." }
+  ],
+
+  budget: {
+    estimate: [
+      { item: "שיפוץ החומה הקיימת", detail: "סיור עם יוסי סבן", vendor: "אגף נטיעות", qty: 37, unit: 300, total: 11100 },
+      { item: "אריחי חומה מצוירים", detail: "", vendor: "", qty: 50, unit: 100, total: 5000 },
+      { item: "מרפסת", detail: "יחידה של 3 מ', פלדה רגילה", vendor: "מסגריית אילן ברוך", qty: 8, unit: 10000, total: 80000 },
+      { item: "מתקן ציור", detail: "שלושה גרידים שונים", vendor: "מסגריית אילן ברוך", qty: 5, unit: 8000, total: 40000 },
+      { item: "מסגרת נוף", detail: "מסגרת סלפי", vendor: "מסגריית אילן ברוך", qty: 3, unit: 10000, total: 30000 },
+      { item: "ספסלים", detail: "בטון מסובב, מק\"ט 1433", vendor: "אריכא", qty: 5, unit: 4000, total: 20000 },
+      { item: "גוף תאורה \"ירח\"", detail: "", vendor: "טופולד", qty: 1, unit: 11000, total: 11000 }
+    ],
+    estimateTotal: 197100,
+    estimateSource: "מצגת \"משימה – הטיילת\", קנבה, 2025",
+    quotes: [
+      { id: "q1", date: "2026-12-03", vendor: "אל-בר מסגריה (אשדוד) בע\"מ",
+        to: "החברה העירונית לפיתוח אשדוד",
+        item: "מיצב אמנותי פלדה ובטון: קונסטרוקציה 6×2.5 מ', קורטן וחיתוכי לייזר, יסודות, ספסל בטון ואישורים",
+        excl: "תיקון חומה, ריצוף ועבודות עפר", amount: 212400, vat: true, opening: 1,
+        url: "https://drive.google.com/file/d/1GSRUHLVVYXkpe1ypw8-A638qj8I3RriT/view" }
+    ],
+    tabar: "שוריין תב\"ר ייעודי להמשך. הסכום לא נמצא במקורות."
+  },
+
+  timeline: [
+    { date: "2025-02-17", title: "סרטון חזון \"אם היה אפשר...\"", text: "הטיילת כטריבונה אל הים.", status: "done", k: "fact" },
+    { date: "2025-02-22", title: "רעיון מתקני הציור", text: "עמדות ציור שגם סוגרות את הפרצות.", status: "done", k: "fact" },
+    { date: "2025-02-23", title: "\"הטיילת – תוכנית פרקטית\" לאילן בן-עדי", text: "מחסום זמני, נייד ומודולרי, שמזמין לפעולה.", status: "done", k: "fact" },
+    { date: "2025-02-24", title: "תשובת אילן בן-עדי", text: "\"קודם השלמת רצף החומה. אני רוצה כבר לקבל החלטה.\"", status: "done", k: "fact" },
+    { date: "2025-05-20", title: "מצגת \"משימה – הטיילת\"", text: "מיפוי חמשת הפתחים ואומדן של 197,100 ₪.", status: "done", k: "fact" },
+    { date: "2025-07-17", title: "מצגת \"הטיילת – סופי\"", text: "גרסה מעודכנת של הקונספט והמתקנים.", status: "done", k: "fact" },
+    { date: "2026-09-01", title: "עמדת הציור הושלמה", text: "פיילוט ראשון בשטח. המועד המדויק לאימות.", status: "done", k: "assume" },
+    { date: "2026-10-07", title: "מסמך \"מטיילת של מעבר לטיילת של שהייה\"", text: "שוריין תב\"ר. בעלי מקצוע זמינים.", status: "done", k: "fact" },
+    { date: "2026-12-03", title: "הצעת מחיר אל-בר", text: "212,400 ₪ כולל מע\"מ לעמדת הנגנים.", status: "done", k: "fact" },
+    { date: "2026-12-15", title: "הצגה לראש העיר", text: "החלטה על המשך ותקציב.", status: "planned", k: "assume" },
+    { date: "2027-03-01", title: "שיפוץ החומה והרכבת העמדה השנייה", text: "יעד מוצע.", status: "planned", k: "assume" }
+  ],
+
+  materials: [
+    { id: "m1", type: "canva", title: "הפתחים בחומת החולות, מצגת 5 שקפים", url: "https://www.canva.com/d/7v0okc8dPE4ap6_", date: "2026-09-01" },
+    { id: "m2", type: "canva", title: "מסמך: מטיילת של מעבר לטיילת של שהייה", url: "https://www.canva.com/d/27EXtAgF0HV0dl_", date: "2026-10-07" },
+    { id: "m3", type: "canva", title: "מצגת: משימה – הטיילת (34 שקפים, אומדן)", url: "https://www.canva.com/d/HoOlKY_nKo8Be5V", date: "2025-05-20" },
+    { id: "m4", type: "canva", title: "מצגת: הטיילת – סופי (40 שקפים)", url: "https://www.canva.com/d/jrQ_bVa-5ac0xHI", date: "2025-07-17" },
+    { id: "m5", type: "canva", title: "פרויקט: טיילת משה דיין, דף אחד", url: "https://www.canva.com/d/n-VTclBOUQ2W0_0", date: "2026-09-01" },
+    { id: "m6", type: "canva", title: "מצגת: הטיילת משה דיין", url: "https://www.canva.com/d/slbf-qzq7mMeP58", date: "2025-06-18" },
+    { id: "m7", type: "drive", title: "הצעת מחיר אל-בר, מיצב אמנותי, 212,400 ₪", url: "https://drive.google.com/file/d/1GSRUHLVVYXkpe1ypw8-A638qj8I3RriT/view", date: "2026-12-03" },
+    { id: "m8", type: "drive", title: "תיקיית Drive: טיילת משה דיין", url: "https://drive.google.com/drive/folders/1JBs-0Mm1HmGy4t-giIdQgxUZ5ZN8BlqL", date: "2026-12-03" },
+    { id: "m9", type: "mail", title: "מייל: הטיילת – תוכנית פרקטית, ותשובת אילן בן-עדי", url: "https://mail.google.com/mail/#all/19534c04cc9e1257", date: "2025-02-23" },
+    { id: "m10", type: "mail", title: "מייל: מתקני ציור בטיילת (תמונות וסרטון)", url: "https://mail.google.com/mail/#all/1952ffeeb4694cb1", date: "2025-02-22" },
+    { id: "m11", type: "video", title: "סרטון חזון: אם היה אפשר...", url: "assets/video/im-haya-efshar.mp4", date: "2025-02-17" },
+    { id: "m12", type: "image", title: "פיילוט עמדת הציור בשטח", url: "assets/img/pilot-painting.jpg", date: "2026-09-01" },
+    { id: "m13", type: "image", title: "הדמיית עמדת נגני הרחוב", url: "assets/img/render-musicians.jpg", date: "2026-09-01" },
+    { id: "m14", type: "image", title: "מצב קיים: הטיילת מהאוויר", url: "assets/img/existing.jpg", date: "2025-05-20" },
+    { id: "m15", type: "image", title: "הכנות: שיפוץ החומה", url: "assets/img/wall-repair.jpg", date: "2025-05-20" },
+    { id: "m16", type: "image", title: "אריחי חומה מצוירים", url: "assets/img/tiles.jpg", date: "2025-05-20" },
+    { id: "m17", type: "image", title: "טבלת האומדן המקורית", url: "assets/img/estimate-table.jpg", date: "2025-05-20" },
+    { id: "m18", type: "image", title: "הדמיה: מרפסת בשקיעה", url: "assets/img/sim-dusk.jpg", date: "2025-05-20" }
+  ],
+
+  contacts: [
+    { id: "c1", name: "אילן בן-עדי", role: "מקבל ההחלטה במשימה", org: "עיריית אשדוד", email: "ben-adi@ashdod.muni.il", phone: "", note: "ביקש \"קודם השלמת רצף החומה\". התפקיד המדויק לאימות.", k: "assume" },
+    { id: "c2", name: "ענת דוד שטיבלמן", role: "אדריכלית העיר, מובילת המשימה", org: "מנהל הנדסה", email: "anatdavids@ashdod.muni.il", phone: "", note: "", k: "fact" },
+    { id: "c3", name: "אינג' אילן ברוך", role: "מסגר, ביצוע המתקנים", org: "אל-בר מסגריה (אשדוד) בע\"מ", email: "", phone: "08-8522627, 08-8527365", note: "רח' העמל 15, אזור התעשייה הקלה. פקס 08-8560858.", k: "fact" },
+    { id: "c4", name: "החברה העירונית לפיתוח אשדוד", role: "מזמינת העבודה", org: "חברה עירונית", email: "", phone: "", note: "הנמענת של הצעת המחיר 03.12.2026.", k: "fact" },
+    { id: "c5", name: "יוסי סבן", role: "שיפוץ החומה", org: "אגף נטיעות ותחזוקה", email: "", phone: "", note: "נכונות לתקן את החומה לפני ההרכבה.", k: "fact" },
+    { id: "c6", name: "נעמי", role: "שותפה להפעלה", org: "אומני אשדוד", email: "", phone: "", note: "אילן בן-עדי הציע לקדם איתה את עמדות הציור.", k: "fact" },
+    { id: "c7", name: "אריכא", role: "ספק ספסלי בטון", org: "ספק", email: "", phone: "", note: "ספסל בטון מסובב, מק\"ט 1433.", k: "fact" },
+    { id: "c8", name: "טופולד", role: "ספק תאורת \"ירח\"", org: "ספק", email: "", phone: "", note: "במצגות מופיע גם בשם \"טופוקר\".", k: "fact" }
+  ]
+};
