@@ -433,7 +433,7 @@ vision() {
         <header><span class="onum" style="background:${ph.color}">${o.id}</span><h3>${ed(`openings.${i}.name`)}</h3><span class="ophase">${ph.label} · ${o.width} מ'</span></header>
         <div class="oimg"><span class="fr" data-img="${o.photo}" data-cap="פתח ${o.id}: המצב היום"><img src="${o.photo}" alt="פתח ${o.id}, המצב היום"></span>
           <div class="ocap"><span>${T("vision.before", "המצב היום")}</span><span class="oacts"><button data-copyimg="${o.id}">${T("vision.copy", "העתקת התמונה")}</button><a href="${o.photo}" download="petach-${o.id}.jpg">${T("vision.dl", "הורדה")}</a></span></div></div>
-        <div class="oimg"><span class="fr ${show.id === pick ? "picked" : ""}" data-img="${esc(show.src)}" data-cap="פתח ${o.id}: ${esc(show.title)}"><img src="${esc(show.src)}" alt="פתח ${o.id}, ${esc(show.title)}">${show.id === pick ? `<em class="pk">${T("vision.picked", "החלופה שנבחרה")}</em>` : ""}</span>
+        <div class="oimg" data-drop="alt:${o.id}"><span class="fr ${show.id === pick ? "picked" : ""}" data-img="${esc(show.src)}" data-cap="פתח ${o.id}: ${esc(show.title)}"><img src="${esc(show.src)}" alt="פתח ${o.id}, ${esc(show.title)}">${show.id === pick ? `<em class="pk">${T("vision.picked", "החלופה שנבחרה")}</em>` : ""}</span>
           <div class="ocap"><span>${show.base ? T("alt.base", "השראה מהמצגת") : ed(`alts.${o.id}.list.${show.j}.title`)}</span><span class="oacts">${show.id !== pick ? `<button data-pickalt="${o.id}:${show.id}">${T("vision.pick", "בחירה כפתרון")}</button>` : ""}${show.base ? "" : `<button data-rmalt="${o.id}:${show.id}">${T("vision.remove", "הסרה")}</button>`}<button data-copyprompt="${o.id}">${T("vision.prompt", "פרומפט")}</button></span></div>
           <div class="alts">${L.map((a, k) => `<button class="${a.id === show.id ? "on" : ""} ${a.id === pick ? "pk" : ""}" data-viewalt="${o.id}:${a.id}" title="${esc(a.title)}"><img src="${esc(a.src)}" alt=""><i>${k === 0 ? "א" : "אבגדהוזחטי"[k] || k + 1}</i></button>`).join("")}<button class="add" data-addalt="${o.id}" title="הוספת חלופה">${T("vision.addAlt", "הוספת חלופה")}</button></div></div>
         <div class="orec"><h4>${T("vision.recH", "הפתרון המומלץ")}</h4><p>${ed(`openings.${i}.rec`)}</p>
@@ -467,7 +467,7 @@ map() {
       <article class="panel detail">
         <div class="ba">
           <figure><span class="fr" data-img="${o.photo}" data-cap="פתח ${o.id}: הבעיה"><img src="${o.photo}" alt="פתח ${o.id}, הבעיה"></span><figcaption class="red">${T("map.before", "הבעיה: היום")}</figcaption></figure>
-          <figure><span class="fr" data-img="${img.src}" data-cap="פתח ${o.id}: הפתרון"><img src="${img.src}" alt="פתח ${o.id}, הפתרון"></span><figcaption class="green">${T("map.after", "הפתרון")}${img.own ? "" : ` · ${T("map.inspo", "השראה")}`}</figcaption></figure>
+          <figure data-drop="alt:${o.id}"><span class="fr" data-img="${img.src}" data-cap="פתח ${o.id}: הפתרון"><img src="${img.src}" alt="פתח ${o.id}, הפתרון"></span><figcaption class="green">${T("map.after", "הפתרון")}${img.own ? "" : ` · ${T("map.inspo", "השראה")}`}</figcaption></figure>
         </div>
         <div class="body">
           <div><div class="w"><span class="tagc" style="background:${stColor(o.status)}">${esc(stLabel(o.status))}</span> פתח ${o.id} · ${o.width} מ' · ${esc(solName(o.solution))}</div>
@@ -590,12 +590,12 @@ materials() {
   const f = ui.mFilter, editing = document.body.classList.contains("editing");
   const list = S.materials.map((m, i) => ({ m, i })).filter(({ m }) => f === "all" || m.type === f).sort((a, b) => (b.m.date || "").localeCompare(a.m.date || ""));
   const thumb = m => m.thumb ? m.thumb : m.type === "image" ? imgSrc(m.url) : m.type === "video" ? "assets/img/video-poster.jpg" : "";
-  return `<section class="view">
+  return `<section class="view" data-drop="mat">
     <div class="head"><div><div class="kicker">${T("mat.kicker", "איסוף החומר")}</div>
       <h1>${T("mat.h1", "כל החומר במקום אחד:")} <b>${list.length} ${f === "all" ? "פריטים" : "מתוך " + S.materials.length}</b></h1>
       <p>${T("mat.sub", "מקנבה, מדרייב ומהמייל. תמונה וסרטון נפתחים כאן, השאר נפתח במקור.")}</p></div>
       <div class="filters">${[["all", "הכול"], ...Object.entries(MTYPES)].filter(([k]) => k === "all" || S.materials.some(m => m.type === k)).map(([k, v]) => `<button data-mf="${k}" class="${f === k ? "on" : ""}">${v} <small>${k === "all" ? S.materials.length : S.materials.filter(m => m.type === k).length}</small></button>`).join("")}<button data-act="addMatImg" class="addb">${T("mat.addImg", "הוספת תמונות")}</button><button data-act="addMat">${T("mat.add", "הוספת קישור")}</button></div></div>
-    <div class="mgrid">${list.map(({ m, i }) => `<div class="mcard" role="link" tabindex="0" data-open="${esc(m.url)}" ${m.type === "image" || m.type === "video" ? `data-img="${esc(imgSrc(m.url))}" data-cap="${esc(m.title)}" data-type="${m.type}"` : ""}>
+    <div class="mgrid"><div class="mcard dropcard" role="button" tabindex="0" data-act="addMatImg"><span class="fr"><span class="dz">${T("drop.mat", "גוררים לכאן תמונות, מדביקים (Ctrl+V) או לוחצים להעלאה")}</span></span></div>${list.map(({ m, i }) => `<div class="mcard" role="link" tabindex="0" data-open="${esc(m.url)}" ${m.type === "image" || m.type === "video" ? `data-img="${esc(imgSrc(m.url))}" data-cap="${esc(m.title)}" data-type="${m.type}"` : ""}>
       ${thumb(m) ? `<span class="fr"><img src="${esc(thumb(m))}" alt="" loading="lazy"></span>` : `<span class="fr doc t-${m.type}"><span>${MTYPES[m.type] || m.type}</span></span>`}
       <span class="mt"><span class="ty">${MTYPES[m.type] || m.type}</span><span class="dt">${dateHe(m.date)}</span></span>
       <span class="ti">${ed(`materials.${i}.title`)}</span>
@@ -718,25 +718,65 @@ document.addEventListener("change", async e => {
   S.calc = { ...(S.calc || presetPick("plan")), [c.dataset.calc]: c.value }; save(); keepScroll = true; render();
 });
 // העלאת תמונות: חלופה לפתח, או תמונות לאוסף החומרים
-async function onUpload(files) {
-  const up = ui.up; if (!up || !files.length) return;
+async function onUpload(files, up = ui.up) {
+  if (!up || !files.length) return;
   const today = new Date().toISOString().slice(0, 10);
   for (const f of files) {
-    let src; try { src = await shrink(f); } catch (_) { alert("לא הצלחתי לקרוא את התמונה " + f.name); continue; }
+    // קובץ: מוקטן ונשמר בענן. כתובת של תמונה מהרשת: נשמרת כקישור
+    let src = null, ref;
+    // תמונה מדף אחר: מנסים להעתיק אותה לענן, ואם האתר חוסם, נשמר קישור
+    if (f.url) { try { const r = await fetch(f.url); if (!r.ok) throw 0; const bl = await r.blob(); if (!bl.type.startsWith("image/")) throw 0; src = await shrink(bl); } catch (_) { ref = f.url; } }
+    else { try { src = await shrink(f); } catch (_) { alert("לא הצלחתי לקרוא את התמונה " + (f.name || "")); continue; } }
     if (up.kind === "alt") {
       const a = altsOf({ id: up.o }) && S.alts[up.o], key = uid("a" + up.o + "_");
-      await putImg(key, src);
-      a.list.push({ id: key, title: "חלופה " + "אבגדהוזחטי"[a.list.length + 1], src: "img:" + key });
+      if (src) { await putImg(key, src); ref = "img:" + key; }
+      a.list.push({ id: key, title: "חלופה " + "אבגדהוזחטי"[a.list.length + 1], src: ref });
       (ui.altView ??= {})[up.o] = key;
     } else {
       const key = uid("m_");
-      await putImg(key, src);
-      S.materials.push({ id: key, type: "image", user: true, title: f.name.replace(/\.[^.]+$/, ""), url: "img:" + key, date: today, k: "fact" });
+      if (src) { await putImg(key, src); ref = "img:" + key; }
+      const nm = f.url ? decodeURIComponent(f.url.split("/").pop().split("?")[0]).slice(0, 60) : (f.name && !/^image\.\w+$/.test(f.name) ? f.name.replace(/\.[^.]+$/, "") : "תמונה " + dateHe(today));
+      S.materials.push({ id: key, type: "image", user: true, title: (f.url ? nm.replace(/\.[^.]+$/, "") : nm) || "תמונה", url: ref, date: today, k: "fact" });
       ui.mFilter = "all";
     }
   }
   save(); keepScroll = true; render();
 }
+/* ---------- גרירה והדבקה של תמונות ---------- */
+const upOf = el => { const d = el?.dataset.drop; if (!d) return null; return d === "mat" ? { kind: "mat" } : { kind: "alt", o: +d.split(":")[1] }; };
+// תמונות מתוך גרירה או הדבקה: קבצים, או קישור לתמונה מדף אחר
+function imagesFrom(dt) {
+  const files = [...(dt.files || [])].filter(f => f.type.startsWith("image/"));
+  if (!files.length && dt.items) [...dt.items].forEach(it => { if (it.kind === "file" && it.type.startsWith("image/")) { const f = it.getAsFile(); f && files.push(f); } });
+  if (files.length) return files;
+  const html = dt.getData?.("text/html") || "", m = html.match(/<img[^>]+src="([^"]+)"/i);
+  const url = (m && m[1]) || (dt.getData?.("text/uri-list") || dt.getData?.("text/plain") || "").trim().split("\n")[0];
+  return /^https?:\/\/\S+$/i.test(url) || /^data:image\//.test(url) ? [{ url }] : [];
+}
+let dropEl = null;
+document.addEventListener("dragover", e => {
+  const el = e.target.closest("[data-drop]"); if (!el) return;
+  e.preventDefault(); e.dataTransfer.dropEffect = "copy";
+  if (dropEl !== el) { dropEl?.classList.remove("over"); dropEl = el; el.classList.add("over"); }
+});
+document.addEventListener("dragleave", e => { if (dropEl && !dropEl.contains(e.relatedTarget)) { dropEl.classList.remove("over"); dropEl = null; } });
+document.addEventListener("drop", e => {
+  const el = e.target.closest("[data-drop]"); dropEl?.classList.remove("over"); dropEl = null;
+  if (!el) return; e.preventDefault();
+  const items = imagesFrom(e.dataTransfer);
+  if (!items.length) { status("לא זוהתה תמונה בגרירה", "err"); return; }
+  onUpload(items, upOf(el));
+});
+// הדבקה: לתוך המסגרת שהעכבר עליה, או לחומרים כשנמצאים בדף החומרים
+let hoverDrop = null;
+document.addEventListener("mouseover", e => { hoverDrop = e.target.closest("[data-drop]"); });
+document.addEventListener("paste", e => {
+  if (e.target.closest("input,textarea,[contenteditable='true']")) return;
+  const items = imagesFrom(e.clipboardData); if (!items.length) return;
+  const up = upOf(hoverDrop) || (ui.tab === "materials" ? { kind: "mat" } : ui.tab === "map" ? { kind: "alt", o: ui.sel } : null);
+  if (!up) { status("כדי להדביק, עומדים עם העכבר על מסגרת", "err"); return; }
+  e.preventDefault(); onUpload(items, up);
+});
 function lightbox(src, cap, type) {
   const l = $("#lightbox");
   const isV = type === "video" || /\.mp4$/i.test(src);
