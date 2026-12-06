@@ -94,6 +94,16 @@ body:not(.editing) .edit-only{display:none!important}
 .otip.sel{background:var(--act);color:#fff}
 .otip.sel::before{border-right-color:var(--act)}
 .sea-tag{color:#fff;font-family:var(--f-h);font-size:15px;letter-spacing:.3em;white-space:nowrap;text-shadow:0 1px 6px rgba(0,0,0,.5)}
+.geo-ctl{background:var(--card);box-shadow:var(--sh2);font-family:var(--f-b);font-size:14px;max-width:300px;text-align:right}
+.geo-ctl>button{padding:9px 14px;background:var(--card)}
+.geo-ctl>button:hover{background:#F2EFE9}
+.geo-ctl p{margin:0;padding:12px 14px 8px;line-height:1.45}
+.geo-ctl div{display:flex;gap:6px;padding:0 14px 12px}
+.geo-ctl div button{padding:7px 12px;background:#F2EFE9}
+.geo-ctl div button.primary{background:var(--act);color:#fff}
+.geo-v{background:#fff;border:2px solid var(--act);cursor:move;box-shadow:0 0 0 2px rgba(255,255,255,.5)}
+.geo-m{background:rgba(255,255,255,.75);border:1px solid var(--act);border-radius:50%;cursor:copy}
+.geo-o{background:#D9452B;color:#fff;font-family:var(--f-h);font-weight:500;font-size:14px;display:grid;place-items:center;border:2px solid #fff;cursor:move;box-shadow:var(--sh2)}
 .leaflet-bar,.leaflet-bar a{border-radius:0!important}
 .problem-side{display:flex;flex-direction:column;gap:var(--gap);min-height:0}
 .prob{border-top:3px solid var(--red)}

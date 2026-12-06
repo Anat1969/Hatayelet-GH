@@ -58,7 +58,14 @@ async function load() {
     if (rows?.[0]?.data?.openings) { S = rows[0].data; status("מסונכרן עם הענן", "ok"); }
     else status("נתוני מקור", "ok");
   } catch (e) { status("לא מחובר, עובד מקומית", "err"); }
-  if ((S.version || 0) < window.SEED.version) S = clone(window.SEED);
+  if ((S.version || 0) < window.SEED.version) {
+    // גרסת נתונים חדשה: מתחילים מהמקור, אבל שומרים מיקום שדויק ידנית
+    const old = S; S = clone(window.SEED);
+    if (old.geoEdited && old.wall) {
+      S.wall = old.wall; S.geoEdited = old.geoEdited;
+      (old.openings || []).forEach(oo => { const n = S.openings.find(x => x.id === oo.id); if (n && oo.lat) { n.lat = oo.lat; n.lng = oo.lng; } });
+    }
+  }
 }
 
 /* ---------- חישובים ---------- */
@@ -122,11 +129,28 @@ function segOf(o) {
   const h = o.width / 2;
   return [[o.lat - best[1] * h * d.lat, o.lng - best[0] * h * d.lng], [o.lat + best[1] * h * d.lat, o.lng + best[0] * h * d.lng]];
 }
+// נקודה הקרובה ביותר על קו החומה, כדי שפתח שהוזז יישב על הקו
+function snapToWall(lat, lng) {
+  const w = S.wall, d = DEG(lat); let best = [lat, lng], bd = Infinity;
+  for (let i = 0; i < w.length - 1; i++) {
+    const ax = (w[i][1] - lng) / d.lng, ay = (w[i][0] - lat) / d.lat, bx = (w[i + 1][1] - lng) / d.lng, by = (w[i + 1][0] - lat) / d.lat;
+    const dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, -(ax * dx + ay * dy) / (dx * dx + dy * dy || 1)));
+    const px = ax + t * dx, py = ay + t * dy, dist = Math.hypot(px, py);
+    if (dist < bd) { bd = dist; best = [lat + py * d.lat, lng + px * d.lng]; }
+  }
+  return best.map(r6);
+}
+const r6 = v => Math.round(v * 1e6) / 1e6;
+let geoEdit = false, geoBackup = null;
+function geoStart() { geoBackup = clone({ wall: S.wall, o: S.openings.map(o => [o.lat, o.lng]) }); geoEdit = true; keepScroll = true; render(); }
+function geoCancel() { S.wall = geoBackup.wall; S.openings.forEach((o, i) => { [o.lat, o.lng] = geoBackup.o[i]; }); geoEdit = false; keepScroll = true; render(); }
+function geoSave() { S.geoEdited = new Date().toISOString().slice(0, 10); geoEdit = false; save(); keepScroll = true; render(); }
+
 function mountMap(mode) {
   const el = $("#lmap");
   if (lmap) { lmap.remove(); lmap = null; }
   if (!el || !window.L) return;
-  const m = L.map(el, { zoomControl: true, attributionControl: true, scrollWheelZoom: true, maxZoom: 20 });
+  const m = L.map(el, { zoomControl: true, attributionControl: true, scrollWheelZoom: true, maxZoom: 20, doubleClickZoom: !geoEdit });
   lmap = m;
   const bounds = L.latLngBounds(S.wall), saved = ui.view[mode];
   if (saved) m.setView(saved.c, saved.z, { animate: false });
@@ -137,18 +161,57 @@ function mountMap(mode) {
   L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
     { maxNativeZoom: 19, maxZoom: 20, attribution: "Esri World Imagery" }).addTo(m);
   L.control.scale({ metric: true, imperial: false, position: "bottomleft" }).addTo(m);
-  L.polyline(S.wall, { color: "#F4EDE2", weight: 5, opacity: .95 }).addTo(m);
-  S.openings.forEach(o => {
-    const col = mode === "problem" ? "#D9452B" : stColor(o.status);
-    L.polyline(segOf(o), { color: "#fff", weight: 15, opacity: .9, lineCap: "butt" }).addTo(m);
-    const seg = L.polyline(segOf(o), { color: col, weight: 11, opacity: 1, lineCap: "butt" }).addTo(m);
-    const sel = mode === "track" && o.id === ui.sel;
-    seg.bindTooltip(`<b>${o.id}</b> · ${o.width} מ'`, { permanent: true, direction: "right", offset: [12, 0], className: "otip" + (sel ? " sel" : "") });
-    const hit = L.circleMarker([o.lat, o.lng], { radius: 16, opacity: 0, fillOpacity: 0 }).addTo(m);
-    const pick = () => { if (mode === "track") { ui.sel = o.id; render(); } else flyTo(o.id); };
-    seg.on("click", pick); hit.on("click", pick);
-  });
   L.marker([31.8015, 34.6300], { interactive: false, icon: L.divIcon({ className: "sea-tag", html: "הים התיכון", iconSize: null }) }).addTo(m);
+  const lay = L.layerGroup().addTo(m);
+
+  const draw = () => {
+    lay.clearLayers();
+    const wallLine = L.polyline(S.wall, { color: geoEdit ? "#FFE36E" : "#F4EDE2", weight: geoEdit ? 4 : 5, opacity: .95, dashArray: geoEdit ? "8 6" : null }).addTo(lay);
+    S.openings.forEach(o => {
+      const col = mode === "problem" ? "#D9452B" : stColor(o.status);
+      L.polyline(segOf(o), { color: "#fff", weight: 15, opacity: .9, lineCap: "butt", interactive: false }).addTo(lay);
+      const seg = L.polyline(segOf(o), { color: col, weight: 11, opacity: 1, lineCap: "butt" }).addTo(lay);
+      const sel = mode === "track" && o.id === ui.sel;
+      seg.bindTooltip(`<b>${o.id}</b> · ${o.width} מ'`, { permanent: true, direction: "right", offset: [geoEdit ? 20 : 12, 0], className: "otip" + (sel ? " sel" : "") });
+      if (geoEdit) {
+        // פתח נגרר, ונצמד לקו החומה בשחרור
+        const h = L.marker([o.lat, o.lng], { draggable: true, zIndexOffset: 1000, icon: L.divIcon({ className: "geo-o", html: String(o.id), iconSize: [26, 26] }) }).addTo(lay);
+        h.on("dragend", () => { const p = h.getLatLng(); [o.lat, o.lng] = snapToWall(p.lat, p.lng); draw(); });
+      } else {
+        const hit = L.circleMarker([o.lat, o.lng], { radius: 16, opacity: 0, fillOpacity: 0 }).addTo(lay);
+        const pick = () => { if (mode === "track") { ui.sel = o.id; render(); } else flyTo(o.id); };
+        seg.on("click", pick); hit.on("click", pick);
+      }
+    });
+    if (!geoEdit) return;
+    // נקודות הקו: גרירה מזיזה, לחיצה כפולה מוחקת
+    S.wall.forEach((pt, i) => {
+      const v = L.marker(pt, { draggable: true, icon: L.divIcon({ className: "geo-v", iconSize: [14, 14] }) }).addTo(lay);
+      v.on("drag", () => { const p = v.getLatLng(); S.wall[i] = [r6(p.lat), r6(p.lng)]; wallLine.setLatLngs(S.wall); });
+      v.on("dragend", draw);
+      v.on("dblclick", e => { L.DomEvent.stop(e); if (S.wall.length > 2) { S.wall.splice(i, 1); draw(); } });
+    });
+    // נקודת אמצע: לחיצה מוסיפה נקודה חדשה לקו
+    for (let i = 0; i < S.wall.length - 1; i++) {
+      const mid = [r6((S.wall[i][0] + S.wall[i + 1][0]) / 2), r6((S.wall[i][1] + S.wall[i + 1][1]) / 2)];
+      const mm = L.marker(mid, { icon: L.divIcon({ className: "geo-m", iconSize: [10, 10] }) }).addTo(lay);
+      mm.on("click", () => { S.wall.splice(i + 1, 0, mid); draw(); });
+    }
+  };
+  draw();
+
+  // כפתור הדיוק על המפה
+  const Ctl = L.Control.extend({ options: { position: "topright" }, onAdd() {
+    const d = L.DomUtil.create("div", "geo-ctl");
+    d.setAttribute("dir", "rtl");
+    d.innerHTML = geoEdit
+      ? `<p><b>דיוק המיקום.</b> גוררים נקודה לבנה כדי להזיז את קו החומה. לחיצה על נקודה קטנה מוסיפה נקודה, ולחיצה כפולה על נקודה מוחקת אותה. גוררים מספר פתח כדי להזיז אותו לאורך הקו.</p><div><button data-geo="save" class="primary">שמירה קבועה</button><button data-geo="cancel">ביטול</button></div>`
+      : `<button data-geo="start">דיוק מיקום הקו והפתחים</button>`;
+    L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d);
+    d.addEventListener("click", e => { const g = e.target.closest("[data-geo]")?.dataset.geo; if (g === "start") geoStart(); else if (g === "save") geoSave(); else if (g === "cancel") geoCancel(); });
+    return d;
+  } });
+  m.addControl(new Ctl());
   m.on("moveend", () => { ui.view[mode] = { c: m.getCenter(), z: m.getZoom() }; });
 }
 function flyTo(id) {
@@ -208,11 +271,11 @@ mission() {
   return `<section class="view">
     <div class="head"><div><div class="kicker">הבעיה, לפני הפתרון</div>
       <h1>חמישה פתחים, <b>${tw} מטר</b>, <mark>החול נכנס לטיילת</mark></h1>
-      <p>${ed("meta.mandate")} המיקום של כל פתח על המפה משוער, לפי תצלום האוויר במצגת. האורכים מהמצגת.</p></div>
+      <p>${ed("meta.mandate")} ${S.geoEdited ? "המיקום על המפה דויק ידנית." : "המיקום של כל פתח על המפה משוער, לפי תצלום האוויר במצגת."} האורכים מהמצגת.</p></div>
       <button class="btn primary" data-go="vision">לפתרון</button></div>
     <div class="problem">
       <div class="lmap-wrap"><div id="lmap" dir="ltr" aria-label="מפת לוויין של הטיילת והפתחים"></div>
-        <div class="map-key"><span><i style="background:#D9452B"></i>פתח בחומה, באורך אמיתי</span><span><i style="background:#F4EDE2"></i>חומת החולות</span>${kTag("assume")}<span>מיקום משוער</span></div></div>
+        <div class="map-key"><span><i style="background:#D9452B"></i>פתח בחומה, באורך אמיתי</span><span><i style="background:#F4EDE2"></i>חומת החולות</span>${S.geoEdited ? `${kTag("fact")}<span>מיקום דויק ידנית, ${dateHe(S.geoEdited)}</span>` : `${kTag("assume")}<span>מיקום משוער</span>`}</div></div>
       <div class="problem-side">
         <div class="panel prob"><h3>מה קורה היום</h3>
           <p><b>החול נכנס</b> דרך הפתחים לטיילת ולשביל האופניים. ניקוי חוזר, מכשול לרוכבים.</p>
