@@ -18,6 +18,7 @@
   <nav class="tabs" id="tabs"></nav>
   <div class="bar-end">
     <span class="save" id="save" title="מצב השמירה בענן"></span>
+    <button class="editbtn" id="editBtn" data-act="edit" title="עריכת כל הטקסטים (E)">עריכה</button>
     <button class="logo" id="logoBtn" aria-label="תפריט" aria-haspopup="true">
       <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 23h8v-9h10v9h8" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M3 27h26" stroke="currentColor" stroke-width="1.2"/></svg>
     </button>
@@ -32,6 +33,7 @@
   </div>
 </header>
 
+<div class="edit-note" id="editNote" hidden>מצב עריכה: לוחצים על כל טקסט ומקלידים. השינוי נשמר בענן תוך כדי הקלדה. Enter מסיים שורה.</div>
 <main id="app"></main>
 
 <div class="present-nav" id="presentNav" hidden>

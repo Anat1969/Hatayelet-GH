@@ -319,3 +319,95 @@ body.present{font-size:18px}
   .addform{grid-template-columns:1fr}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* ---------- עריכה אונליין ---------- */
+.editbtn{padding:7px 14px;font-size:14px;background:#F2EFE9;font-family:var(--f-b)}
+body.editing .editbtn{background:var(--corten);color:#fff}
+.edit-note{position:fixed;top:var(--bar);right:0;left:0;z-index:15;background:var(--marker);color:var(--ink);font-size:13px;padding:5px 34px;text-align:center}
+body.editing [contenteditable="true"]{outline:1px dashed #C9A98C;outline-offset:2px;cursor:text;min-width:2ch;display:inline-block}
+body.editing [contenteditable="true"]:empty::before{content:"להקליד כאן";color:var(--soft)}
+body.editing [contenteditable="true"]:focus{outline:2px solid var(--corten);background:rgba(255,240,163,.35)}
+.cover [contenteditable="true"]{outline-color:rgba(255,255,255,.6)}
+.mini{font-size:12px;padding:3px 8px;background:#F2EFE9;color:var(--ink);margin-inline-start:6px}
+.mini:hover{background:#E8E3DA}
+
+/* כריכה: שם התמונה */
+.cover-cap{position:absolute;top:22px;left:6vw;z-index:2;color:#fff;font-family:var(--f-h);font-size:18px;font-weight:400;text-align:left;text-shadow:0 1px 8px rgba(0,0,0,.55);border-left:2px solid var(--corten);padding-left:12px}
+.cover-cap small{display:block;font-size:13px;opacity:.8;font-family:var(--f-b)}
+
+/* הפתרון: חמש מסגרות, אחת לכל פתח */
+.view.scroll{height:auto;min-height:calc(100vh - var(--bar))}
+.sec-h{display:flex;justify-content:space-between;align-items:baseline;gap:16px;flex-wrap:wrap;margin-top:6px}
+.sec-h h2{font-size:26px}
+.ogrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));column-gap:14px;row-gap:0;grid-template-rows:repeat(6,auto)}
+.ocard{display:grid;grid-template-rows:subgrid;grid-row:span 6;row-gap:10px;background:var(--card);box-shadow:var(--sh);border-top:4px solid var(--ph);padding-bottom:12px;margin-bottom:14px}
+.ocard>*{padding:0 12px}
+.ocard header{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:10px;align-items:center;padding-top:12px}
+.ocard header .onum{grid-row:span 2}
+.ocard header h3{font-size:20px;line-height:1.2}
+.ophase{font-size:12px;color:var(--mute);font-weight:600}
+.oimg{padding:0}
+.oimg .fr{cursor:zoom-in;background:#F4F1EB}
+.ocap{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:12px;color:var(--mute);padding:4px 12px 0;flex-wrap:wrap}
+.oacts{display:flex;gap:4px;flex-wrap:wrap}
+.oacts button,.oacts a{font-size:12px;padding:3px 7px;background:#F2EFE9;color:var(--ink);text-decoration:none;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.oacts button:hover,.oacts a:hover{background:#E8E3DA}
+.orec{border-inline-start:3px solid var(--green);margin:0 12px;padding:0 10px!important}
+.orec h4,.oideas h4{font-size:12px;font-weight:600;color:var(--mute);margin:0 0 4px;font-family:var(--f-b)}
+.orec p{margin:0 0 6px;font-size:14px;line-height:1.4}
+.parts{display:flex;gap:4px;flex-wrap:wrap}
+.parts span{font-size:11px;background:#EEF3EE;color:#3E6B48;padding:1px 6px}
+.oideas ul{margin:0;padding-inline-start:16px;font-size:13px;color:var(--mute)}
+.oideas li{margin-bottom:3px}
+.ocard footer{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--mute);align-self:end}
+.ocard footer .mini{margin-inline-start:auto}
+.endrow{display:grid;grid-template-columns:1.618fr 1fr;gap:var(--gap);align-items:start;margin-top:6px}
+.endrow .vid{flex:none;max-height:62vh;aspect-ratio:1/1;width:auto;max-width:100%;justify-self:start}
+
+/* מעקב: לפני ואחרי, ורצף שנראה כמו כפתורים */
+.ba{display:grid;grid-template-columns:1fr 1fr;gap:2px;flex:none}
+.ba figure{margin:0}
+.ba .fr{cursor:zoom-in;background:#F4F1EB}
+.ba figcaption{font-size:12px;padding:4px 10px}
+.qlink{display:inline-block;margin-top:6px;font-size:13px;color:var(--corten);font-weight:600}
+.seg{box-shadow:0 2px 0 rgba(0,0,0,.22),0 4px 10px rgba(46,46,43,.22);cursor:pointer}
+.seg:hover{transform:translateY(-2px);box-shadow:0 4px 0 rgba(0,0,0,.18),0 8px 16px rgba(46,46,43,.25)}
+.seg:active{transform:translateY(1px);box-shadow:0 1px 0 rgba(0,0,0,.25)}
+.track{height:38px;padding-bottom:4px}
+.presets div{padding:7px 12px;font-size:14px;background:#F2EFE9;cursor:pointer}
+.presets div.on{background:var(--act);color:#fff}
+.orow{cursor:pointer}
+.sol-card,.mcard{cursor:pointer}
+
+/* ציר זמן לפי לוח שנה */
+.cal-wrap{flex:1;min-height:0;overflow-x:auto;overflow-y:auto;direction:rtl;padding:6px 0}
+.cal{position:relative;height:100%;min-height:560px;padding:0 40px}
+.cal-axis{position:absolute;top:50%;right:40px;height:34px;border-top:2px solid var(--ink)}
+.cal-axis .mo{position:absolute;top:0;height:100%;border-right:1px solid var(--line);font-size:11px;color:var(--mute);padding:4px 6px 0}
+.cal-axis .mo.jan{border-right:2px solid var(--ink)}
+.cal-axis .mo b{display:block;font-family:var(--f-h);font-size:15px;font-weight:500;color:var(--ink)}
+.cal .today{position:absolute;top:0;bottom:0;width:0;border-right:2px dashed var(--corten);z-index:1}
+.cal .today i{position:absolute;top:0;right:4px;font-style:normal;font-size:12px;font-weight:600;color:var(--corten);white-space:nowrap}
+.cev{position:absolute;top:50%;width:0;margin-right:40px}
+.cev .pin{position:absolute;top:-6px;right:-6px;width:12px;height:12px;border:2px solid var(--paper);z-index:2}
+.cev .card{position:absolute;right:-1px;width:180px;background:var(--card);box-shadow:var(--sh);padding:8px 10px;font-size:13px;border-right:2px solid var(--soft)}
+.cev.up .card{bottom:calc(30px + var(--lane) * 120px)}
+.cev.down .card{top:calc(46px + var(--lane) * 120px)}
+.cev.done .card{border-right-color:var(--green)}
+.cev.planned .card{background:var(--paper);box-shadow:none;outline:1px dashed var(--soft)}
+.cev time{font-size:11px;color:var(--corten);font-weight:600}
+.cev h4{font-family:var(--f-h);font-weight:500;font-size:14px;margin:2px 0 3px;line-height:1.3}
+.cev p{margin:0;color:var(--mute);font-size:12px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+body.editing .cev p{display:block}
+.cev .card::after{content:"";position:absolute;right:-2px;width:2px;background:inherit}
+
+@media (max-width:1200px){ .ogrid{grid-template-columns:repeat(3,minmax(0,1fr))} }
+@media (max-width:1000px){
+  .ogrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .endrow{grid-template-columns:1fr}
+  .cover-cap{top:12px;font-size:15px}
+  .edit-note{padding:5px 12px}
+  .cal-wrap{height:620px;flex:none}
+}
+@media (max-width:560px){ .ogrid{grid-template-columns:1fr} .ocard{grid-template-rows:auto;grid-row:auto;margin-bottom:14px} .ba{grid-template-columns:1fr} }
+body.editing main{padding-top:calc(var(--bar) + 28px)}
