@@ -5,7 +5,7 @@ const SB_KEY = "sb_publishable_1KSwG6rqTzBSHmI2RxX6Fw_EEcuKzk3";
 const LS = "hatayelet-state-v1";
 
 const TABS = [
-  ["cover", "כריכה"], ["mission", "הבעיה"], ["vision", "הפתרון"], ["map", "מעקב"], ["solutions", "רכיבים"],
+  ["cover", "כריכה"], ["inspo", "השראה"], ["mission", "הבעיה"], ["process", "תהליך"], ["vision", "הפתרון"], ["map", "מעקב"], ["solutions", "רכיבים"],
   ["budget", "תקציב"], ["timeline", "ציר זמן"], ["materials", "חומרים"], ["contacts", "אנשי קשר"]
 ];
 const K = { fact: "עובדה", interp: "פרשנות", assume: "הנחה לאימות" };
@@ -56,28 +56,35 @@ const PHASES = [
 ];
 function phaseOf(o) { return PHASES[o.status === "done" ? 0 : o.status === "design" ? 1 : 2]; }
 const IMGS = {};
-const IMGLS = id => `hatayelet-img-o${id}`;
-function afterOf(o) { return IMGS[o.id] ? { src: IMGS[o.id], own: true } : { src: o.after || o.photo, own: false }; }
+const IMGLS = k => `hatayelet-img-${k}`;
+// מקור תמונה: כתובת רגילה, או "img:מפתח" לתמונה שהועלתה לענן
+const imgSrc = v => (v && String(v).startsWith("img:")) ? (IMGS[v.slice(4)] || "") : (v || "");
+// חלופות הפתרון לכל פתח: ההשראה מהמצגת ועוד חלופות שמעלים
+function altsOf(o) {
+  const a = (S.alts ??= {})[o.id] ??= { pick: "base", list: [] };
+  return [{ id: "base", title: S.texts?.["alt.base"] ?? "השראה מהמצגת", src: o.after || o.photo, base: true }, ...a.list.map((x, j) => ({ ...x, j, src: imgSrc(x.src) }))];
+}
+function afterOf(o) { const L = altsOf(o), id = S.alts[o.id].pick; const x = L.find(a => a.id === id) || L[0]; return { ...x, own: !x.base }; }
 const SBH = { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}` };
 async function loadImgs() {
-  for (let i = 1; i <= 9; i++) { const l = localStorage.getItem(IMGLS(i)); if (l) IMGS[i] = l; }
+  Object.keys(localStorage).filter(k => k.startsWith("hatayelet-img-")).forEach(k => IMGS[k.slice(14)] = localStorage.getItem(k));
   try {
-    const r = await fetch(`${SB_URL}/rest/v1/hatayelet_state?id=like.img:o*&select=id,data`, { headers: SBH });
+    const r = await fetch(`${SB_URL}/rest/v1/hatayelet_state?id=like.img:*&select=id,data`, { headers: SBH });
     const rows = await r.json();
-    (Array.isArray(rows) ? rows : []).forEach(x => { const id = +x.id.slice(5); if (x.data?.src) IMGS[id] = x.data.src; else delete IMGS[id]; });
+    (Array.isArray(rows) ? rows : []).forEach(x => { const k = x.id.slice(4); if (x.data?.src) IMGS[k] = x.data.src; else delete IMGS[k]; });
   } catch (e) {}
 }
-async function putImg(id, src) {
-  if (src) { IMGS[id] = src; try { localStorage.setItem(IMGLS(id), src); } catch (e) {} }
-  else { delete IMGS[id]; localStorage.removeItem(IMGLS(id)); }
-  keepScroll = true; render(); status("שומר תמונה...");
+async function putImg(key, src) {
+  if (src) { IMGS[key] = src; try { localStorage.setItem(IMGLS(key), src); } catch (e) {} }
+  else { delete IMGS[key]; localStorage.removeItem(IMGLS(key)); }
+  status("שומר תמונה...");
   try {
     const r = await fetch(`${SB_URL}/rest/v1/hatayelet_state`, { method: "POST",
       headers: { ...SBH, "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=minimal" },
-      body: JSON.stringify({ id: `img:o${id}`, data: { src: src || null }, updated_at: new Date().toISOString() }) });
+      body: JSON.stringify({ id: `img:${key}`, data: { src: src || null }, updated_at: new Date().toISOString() }) });
     if (!r.ok) throw new Error(r.status);
-    status("התמונה נשמרה בענן", "ok");
-  } catch (e) { status("התמונה נשמרה במכשיר בלבד", "err"); }
+    status("התמונה נשמרה בענן", "ok"); return true;
+  } catch (e) { status("התמונה נשמרה במכשיר בלבד", "err"); return false; }
 }
 // הקטנת תמונה לפני שמירה: עד 1600 פיקסלים, JPEG
 function shrink(file) {
@@ -146,6 +153,8 @@ async function load() {
     }
     // טקסטים שנערכו נשמרים גם בגרסה החדשה
     if (old.texts) S.texts = old.texts;
+    if (old.alts) S.alts = old.alts;
+    (old.materials || []).filter(m => m.user).forEach(m => S.materials.push(m));
     if (old.edits) { S.edits = old.edits; Object.entries(old.edits).forEach(([k, v]) => { try { setP(k, v); } catch (e) {} }); }
     save();
   }
@@ -356,7 +365,7 @@ mission() {
     <div class="head"><div><div class="kicker">${T("mission.kicker", "הבעיה, לפני הפתרון")}</div>
       <h1>${T("mission.h1a", "חמישה פתחים,")} <b>${tw} מטר</b>, ${T("mission.h1b", "<mark>החול נכנס לטיילת</mark>")}</h1>
       <p>${ed("meta.mandate")} ${T("mission.sub", "המיקום על המפה דויק ידנית. האורכים מהמצגת.")}</p></div>
-      <button class="btn primary" data-go="vision">${T("mission.next", "לפתרון")}</button></div>
+      <button class="btn primary" data-go="process">${T("mission.next2", "לתהליך")}</button></div>
     <div class="problem">
       <div class="lmap-wrap"><div id="lmap" dir="ltr" aria-label="מפת לוויין של הטיילת והפתחים"></div>
         <div class="map-key"><span><i style="background:#D9452B"></i>${T("mission.key1", "פתח בחומה, באורך אמיתי")}</span><span><i style="background:#F4EDE2"></i>${T("mission.key2", "חומת החולות")}</span>${S.geoEdited ? `${kTag("fact")}<span>${T("mission.key3", "מיקום דויק ידנית")}, ${dateHe(S.geoEdited)}</span>` : `${kTag("assume")}<span>מיקום משוער</span>`}</div></div>
@@ -371,46 +380,68 @@ mission() {
     </div></section>`;
 },
 
+inspo() {
+  return `<section class="view">
+    <div class="head"><div><div class="kicker">${T("inspo.kicker", "השראה")}</div>
+      <h1>${T("inspo.h1", "אם היה אפשר: <mark>הטיילת כטריבונה אל הים</mark>")}</h1>
+      <p>${T("inspo.sub", "סרטון החזון, 17.2.2025. ממנו התחיל הרעיון.")}</p></div>
+      <button class="btn primary" data-go="mission">${T("inspo.next", "לבעיה")}</button></div>
+    <div class="inspo">
+      <video class="vid" src="assets/video/im-haya-efshar.mp4" poster="assets/img/video-poster.jpg" controls preload="metadata" playsinline></video>
+      <div class="inspo-side">
+        <div class="haiku dark big">${T("cover.haiku", "חומה של חול<br>חמישה פתחים בה<br>הים מחכה")}</div>
+        <p class="mute">${T("inspo.note", "השאלה שהסרטון שואל: מה אם החומה לא רק עוצרת חול, אלא מזמינה לעצור מול הים?")}</p>
+      </div>
+    </div></section>`;
+},
+
+process() {
+  const lv = [
+    { n: 1, ids: ["frame", "balcony", "bench"], img: "assets/img/frame-view.jpg", t: "<b>להתבונן</b>", d: "מסגור הנוף ומקום לשבת. מעורבות פסיבית." },
+    { n: 2, ids: ["laser", "light"], img: "assets/img/frame-laser.jpg", t: "<b>לראות דרך</b>", d: "חיתוך לייזר ותאורה: רישום קבוע על הנוף." },
+    { n: 3, ids: ["painting", "musicians", "tiles"], img: "assets/img/pilot-painting.jpg", t: "<b>ליצור</b>", d: "ציור, נגינה ואריחים: מעורבות פעילה." }
+  ];
+  return `<section class="view scroll">
+    <div class="head"><div><div class="kicker">${T("proc.kicker", "תהליך")}</div>
+      <h1>${T("proc.h1", "מחזון להחלטה: <mark>ארבעה צעדים</mark>")}</h1>
+      <p>${T("proc.sub", "חזון, מטרה, כלים, ובסוף מה נדרש מראש העיר.")}</p></div>
+      <button class="btn primary" data-go="vision">${T("proc.next", "לפתרון לכל פתח")}</button></div>
+    <div class="steps">
+      <div class="panel step"><span class="sn">1</span><h3>${T("vision.visionH", "החזון")}</h3><p class="big">${ed("meta.vision")}</p></div>
+      <div class="panel step"><span class="sn">2</span><h3>${T("vision.goalH", "המטרה")}</h3><p class="big">${ed("meta.goal")}</p></div>
+    </div>
+    <div class="panel step sol"><span class="sn">3</span><h3>${T("proc.toolsH", "הכלים: שלוש רמות מעורבות בין האדם לסביבה")}</h3>
+      <div class="levels">${lv.map(l => `<div class="level">
+        <span class="fr" data-img="${l.img}" data-cap=""><img src="${l.img}" alt="" loading="lazy"></span>
+        <h4><b class="ln">${l.n}</b> ${T("proc.l" + l.n, l.t)}</h4>
+        <p>${T("proc.d" + l.n, l.d)}</p>
+        <div class="parts">${l.ids.map(id => `<span>${esc(solName(id))}</span>`).join("")}</div></div>`).join("")}</div></div>
+    <div class="panel step decision"><span class="sn">4</span><h3>${T("vision.decH", "מה נדרש מראש העיר")}</h3>
+      <ol>${S.meta.decision.map((d, i) => `<li>${ed("meta.decision." + i)}</li>`).join("")}</ol></div>
+  </section>`;
+},
+
 vision() {
-  const ed_ = document.body.classList.contains("editing");
+  const ed_ = isEditing();
   return `<section class="view scroll">
     <div class="head"><div><div class="kicker">${T("vision.kicker", "הפתרון")}</div>
       <h1>${T("vision.h1", "מחסום לחול <mark>שמזמין לעצור</mark>")}</h1>
-      <p>${T("vision.sub", "כל פתח הופך לעמדת שהייה באותה שפה: פלדת קורטן ובטון, עמידים לרסס מלח.")}</p></div>
-      <button class="btn" data-go="budget">${T("vision.next", "לשתי החלופות")}</button></div>
-
-    <div class="triad">
-      <div class="panel"><h3>${T("vision.visionH", "החזון")}</h3><p>${ed("meta.vision")}</p></div>
-      <div class="panel"><h3>${T("vision.goalH", "המטרה")}</h3><p>${ed("meta.goal")}</p></div>
-      <div class="panel sol"><h3>${T("vision.ladderH", "שלוש רמות מעורבות בין האדם לסביבה")}</h3>
-        <div class="ladder">
-          <div><b>1</b><span>${T("vision.l1", "<b>להתבונן</b>: מסגור הנוף. מעורבות פסיבית.")}</span></div>
-          <div><b>2</b><span>${T("vision.l2", "<b>לראות דרך</b>: חיתוך לייזר. רישום קבוע על הנוף.")}</span></div>
-          <div><b>3</b><span>${T("vision.l3", "<b>ליצור</b>: ציור ונגינה. מעורבות פעילה.")}</span></div>
-        </div></div>
-    </div>
-
-    <div class="sec-h"><h2>${T("vision.openH", "חמישה פתחים, חמש תחנות")}</h2><div class="legend">${PHASES.map(p => `<span><i style="background:${p.color}"></i>${p.label}</span>`).join("")}</div></div>
-    <div class="ogrid">${S.openings.map((o, i) => { const ph = phaseOf(o), img = afterOf(o); return `
+      <p>${T("vision.sub2", "מסגרת לכל פתח: המצב היום, חלופות לפתרון, והחלופה שנבחרה. אפשר להעלות חלופות חדשות ולבחור ביניהן.")}</p></div>
+      <div class="legend">${PHASES.map(p => `<span><i style="background:${p.color}"></i>${p.label}</span>`).join("")}</div></div>
+    <div class="ogrid">${S.openings.map((o, i) => { const ph = phaseOf(o), L = altsOf(o), pick = S.alts[o.id].pick, show = L.find(a => a.id === (ui.altView?.[o.id])) || afterOf(o); return `
       <article class="ocard" style="--ph:${ph.color}">
         <header><span class="onum" style="background:${ph.color}">${o.id}</span><h3>${ed(`openings.${i}.name`)}</h3><span class="ophase">${ph.label} · ${o.width} מ'</span></header>
         <div class="oimg"><span class="fr" data-img="${o.photo}" data-cap="פתח ${o.id}: המצב היום"><img src="${o.photo}" alt="פתח ${o.id}, המצב היום"></span>
           <div class="ocap"><span>${T("vision.before", "המצב היום")}</span><span class="oacts"><button data-copyimg="${o.id}">${T("vision.copy", "העתקת התמונה")}</button><a href="${o.photo}" download="petach-${o.id}.jpg">${T("vision.dl", "הורדה")}</a></span></div></div>
-        <div class="oimg"><span class="fr" data-img="${img.src}" data-cap="פתח ${o.id}: הפתרון"><img src="${img.src}" alt="פתח ${o.id}, הפתרון"></span>
-          <div class="ocap"><span>${img.own ? T("vision.afterOwn", "ההדמיה שלי") : T("vision.after", "השראה מהמצגת")}</span><span class="oacts"><button data-upimg="${o.id}">${img.own ? T("vision.replace", "החלפה") : T("vision.upload", "העלאת הדמיה")}</button>${img.own ? `<button data-rmimg="${o.id}">${T("vision.remove", "הסרה")}</button>` : ""}<button data-copyprompt="${o.id}">${T("vision.prompt", "פרומפט")}</button></span></div></div>
+        <div class="oimg"><span class="fr ${show.id === pick ? "picked" : ""}" data-img="${esc(show.src)}" data-cap="פתח ${o.id}: ${esc(show.title)}"><img src="${esc(show.src)}" alt="פתח ${o.id}, ${esc(show.title)}">${show.id === pick ? `<em class="pk">${T("vision.picked", "החלופה שנבחרה")}</em>` : ""}</span>
+          <div class="ocap"><span>${show.base ? T("alt.base", "השראה מהמצגת") : ed(`alts.${o.id}.list.${show.j}.title`)}</span><span class="oacts">${show.id !== pick ? `<button data-pickalt="${o.id}:${show.id}">${T("vision.pick", "בחירה כפתרון")}</button>` : ""}${show.base ? "" : `<button data-rmalt="${o.id}:${show.id}">${T("vision.remove", "הסרה")}</button>`}<button data-copyprompt="${o.id}">${T("vision.prompt", "פרומפט")}</button></span></div>
+          <div class="alts">${L.map((a, k) => `<button class="${a.id === show.id ? "on" : ""} ${a.id === pick ? "pk" : ""}" data-viewalt="${o.id}:${a.id}" title="${esc(a.title)}"><img src="${esc(a.src)}" alt=""><i>${k === 0 ? "א" : "אבגדהוזחטי"[k] || k + 1}</i></button>`).join("")}<button class="add" data-addalt="${o.id}" title="הוספת חלופה">${T("vision.addAlt", "הוספת חלופה")}</button></div></div>
         <div class="orec"><h4>${T("vision.recH", "הפתרון המומלץ")}</h4><p>${ed(`openings.${i}.rec`)}</p>
           <div class="parts">${(o.parts || []).map(id => `<span>${esc(solName(id))}</span>`).join("")}</div></div>
         <div class="oideas"><h4>${T("vision.ideasH", "רעיונות")}</h4><ul>${(o.ideas || []).map((x, j) => `<li>${ed(`openings.${i}.ideas.${j}`)}</li>`).join("")}</ul>
           ${ed_ ? `<button class="mini" data-addidea="${i}">${T("vision.addIdea", "הוספת רעיון")}</button>` : ""}</div>
         <footer>${kTag("assume")} <span>${T("vision.assume", "הצעה לדיון")}</span><button class="mini" data-sel="${o.id}" data-goto="map">${T("vision.track", "למעקב")}</button></footer>
       </article>`; }).join("")}</div>
-
-    <div class="endrow">
-      <div class="panel decision"><h3>${T("vision.decH", "מה נדרש מראש העיר")}</h3>
-        <ol>${S.meta.decision.map((d, i) => `<li>${ed("meta.decision." + i)}</li>`).join("")}</ol></div>
-      <video class="vid" src="assets/video/im-haya-efshar.mp4" poster="assets/img/video-poster.jpg" controls preload="metadata" playsinline></video>
-    </div>
-    <input type="file" id="upImg" accept="image/*" hidden>
   </section>`;
 },
 
@@ -558,13 +589,13 @@ timeline() {
 materials() {
   const f = ui.mFilter, editing = document.body.classList.contains("editing");
   const list = S.materials.map((m, i) => ({ m, i })).filter(({ m }) => f === "all" || m.type === f).sort((a, b) => (b.m.date || "").localeCompare(a.m.date || ""));
-  const thumb = m => m.thumb ? m.thumb : m.type === "image" ? m.url : m.type === "video" ? "assets/img/video-poster.jpg" : "";
+  const thumb = m => m.thumb ? m.thumb : m.type === "image" ? imgSrc(m.url) : m.type === "video" ? "assets/img/video-poster.jpg" : "";
   return `<section class="view">
     <div class="head"><div><div class="kicker">${T("mat.kicker", "איסוף החומר")}</div>
       <h1>${T("mat.h1", "כל החומר במקום אחד:")} <b>${list.length} ${f === "all" ? "פריטים" : "מתוך " + S.materials.length}</b></h1>
       <p>${T("mat.sub", "מקנבה, מדרייב ומהמייל. תמונה וסרטון נפתחים כאן, השאר נפתח במקור.")}</p></div>
-      <div class="filters">${[["all", "הכול"], ...Object.entries(MTYPES)].filter(([k]) => k === "all" || S.materials.some(m => m.type === k)).map(([k, v]) => `<button data-mf="${k}" class="${f === k ? "on" : ""}">${v} <small>${k === "all" ? S.materials.length : S.materials.filter(m => m.type === k).length}</small></button>`).join("")}<button data-act="addMat">${T("mat.add", "הוספה")}</button></div></div>
-    <div class="mgrid">${list.map(({ m, i }) => `<div class="mcard" role="link" tabindex="0" data-open="${esc(m.url)}" ${m.type === "image" || m.type === "video" ? `data-img="${esc(m.url)}" data-cap="${esc(m.title)}" data-type="${m.type}"` : ""}>
+      <div class="filters">${[["all", "הכול"], ...Object.entries(MTYPES)].filter(([k]) => k === "all" || S.materials.some(m => m.type === k)).map(([k, v]) => `<button data-mf="${k}" class="${f === k ? "on" : ""}">${v} <small>${k === "all" ? S.materials.length : S.materials.filter(m => m.type === k).length}</small></button>`).join("")}<button data-act="addMatImg" class="addb">${T("mat.addImg", "הוספת תמונות")}</button><button data-act="addMat">${T("mat.add", "הוספת קישור")}</button></div></div>
+    <div class="mgrid">${list.map(({ m, i }) => `<div class="mcard" role="link" tabindex="0" data-open="${esc(m.url)}" ${m.type === "image" || m.type === "video" ? `data-img="${esc(imgSrc(m.url))}" data-cap="${esc(m.title)}" data-type="${m.type}"` : ""}>
       ${thumb(m) ? `<span class="fr"><img src="${esc(thumb(m))}" alt="" loading="lazy"></span>` : `<span class="fr doc t-${m.type}"><span>${MTYPES[m.type] || m.type}</span></span>`}
       <span class="mt"><span class="ty">${MTYPES[m.type] || m.type}</span><span class="dt">${dateHe(m.date)}</span></span>
       <span class="ti">${ed(`materials.${i}.title`)}</span>
@@ -643,6 +674,7 @@ const ACTS = {
   reset() { if (confirm("לשחזר את נתוני המקור? השינויים שנעשו יימחקו מהענן.")) { S = clone(window.SEED); save(); render(); } },
   addQuote() { drawer("הצעת מחיר חדשה", [["vendor", "ספק"], ["date", "תאריך", "date"], ["amount", "סכום בש\"ח", "number"], ["opening", "פתח (1 עד 5)", "number"], ["item", "תכולה", "area"], ["excl", "לא כולל"], ["url", "קישור למסמך"]], { date: new Date().toISOString().slice(0, 10), vat: true }, o => S.budget.quotes.push({ id: uid("q"), vat: true, ...o })); },
   addEvent() { drawer("אירוע חדש בציר הזמן", [["date", "תאריך", "date"], ["title", "כותרת"], ["text", "פירוט", "area"], ["status", "מצב", "sel:done=בוצע|planned=מתוכנן"], ["k", "רמת ידע", KSEL]], { date: new Date().toISOString().slice(0, 10), status: "planned", k: "fact" }, o => S.timeline.push(o)); },
+  addMatImg() { ui.up = { kind: "mat" }; const u = $("#upImg"); u.multiple = true; u.value = ""; u.click(); },
   addMat() { drawer("פריט חדש לאוסף", [["title", "שם הפריט"], ["url", "קישור (קנבה, דרייב, תמונה)"], ["type", "סוג", "sel:" + Object.entries(MTYPES).map(([k, v]) => k + "=" + v).join("|")], ["date", "תאריך", "date"]], { type: "link", date: new Date().toISOString().slice(0, 10) }, o => S.materials.push({ id: uid("m"), ...o })); },
   addContact() { drawer("איש קשר חדש", CFIELDS, { k: "fact" }, o => S.contacts.push({ id: uid("c"), ...o })); }
 };
@@ -652,7 +684,7 @@ const CFIELDS = [["name", "שם"], ["role", "תפקיד במשימה"], ["org", 
 document.addEventListener("click", e => {
   // בזמן עריכה, לחיצה על טקסט עורכת אותו ולא מנווטת
   if (isEditing() && e.target.closest('[contenteditable="true"]')) { if (e.target.closest("a")) e.preventDefault(); return; }
-  const t = e.target.closest("[data-go],[data-act],[data-sel],[data-status],[data-solgo],[data-mf],[data-delm],[data-img],[data-editc],[data-editev],[data-dir],[data-fly],[data-preset],[data-editq],[data-copyimg],[data-copyprompt],[data-upimg],[data-rmimg],[data-addidea],[data-open]");
+  const t = e.target.closest("[data-go],[data-act],[data-sel],[data-status],[data-solgo],[data-mf],[data-delm],[data-img],[data-editc],[data-editev],[data-dir],[data-fly],[data-preset],[data-editq],[data-copyimg],[data-copyprompt],[data-addalt],[data-viewalt],[data-pickalt],[data-rmalt],[data-addidea],[data-open]");
   if (!$("#menu").hidden && !e.target.closest("#menu,#logoBtn")) $("#menu").hidden = true;
   if (e.target.closest("#logoBtn")) { $("#menu").hidden = !$("#menu").hidden; return; }
   if (!t) return;
@@ -662,8 +694,10 @@ document.addEventListener("click", e => {
   else if (d.act) { $("#menu").hidden = true; ACTS[d.act]?.(); }
   else if (d.copyimg) { const o = S.openings.find(x => x.id === +d.copyimg); copyImg(o.photo); }
   else if (d.copyprompt) { copyText(promptOf(S.openings.find(x => x.id === +d.copyprompt))); }
-  else if (d.upimg) { ui.upFor = +d.upimg; $("#upImg").click(); }
-  else if (d.rmimg) { if (confirm("להסיר את ההדמיה שהועלתה?")) putImg(+d.rmimg, null); }
+  else if (d.addalt) { ui.up = { kind: "alt", o: +d.addalt }; const u = $("#upImg"); u.multiple = false; u.value = ""; u.click(); }
+  else if (d.viewalt) { const [oid, aid] = d.viewalt.split(":"); (ui.altView ??= {})[oid] = aid; keepScroll = true; render(); }
+  else if (d.pickalt) { const [oid, aid] = d.pickalt.split(":"); altsOf({ id: +oid }); S.alts[oid].pick = aid; save(); keepScroll = true; render(); }
+  else if (d.rmalt) { const [oid, aid] = d.rmalt.split(":"); if (confirm("להסיר את החלופה?")) { const a = S.alts[oid]; const x = a.list.find(z => z.id === aid); a.list = a.list.filter(z => z.id !== aid); if (a.pick === aid) a.pick = "base"; if (ui.altView) delete ui.altView[oid]; save(); keepScroll = true; render(); if (x?.src?.startsWith("img:")) putImg(x.src.slice(4), null); } }
   else if (d.addidea != null) { const i = +d.addidea, o = S.openings[i]; o.ideas = o.ideas || []; rec(`openings.${i}.ideas.${o.ideas.length}`, "רעיון חדש"); save(); keepScroll = true; render(); }
   else if (d.sel) { ui.sel = +d.sel; if (d.goto) go(d.goto); else { keepScroll = true; render(); } }
   else if (d.status) { const i = S.openings.findIndex(x => x.id === ui.sel); rec(`openings.${i}.status`, d.status); save(); keepScroll = true; render(); }
@@ -679,10 +713,30 @@ document.addEventListener("click", e => {
   else if (d.preset) { S.calc = { ...presetPick(d.preset) }; save(); keepScroll = true; render(); }
 });
 document.addEventListener("change", async e => {
-  if (e.target.id === "upImg") { const f = e.target.files[0]; if (!f || !ui.upFor) return; try { await putImg(ui.upFor, await shrink(f)); } catch (_) { alert("לא הצלחתי לקרוא את התמונה."); } return; }
+  if (e.target.id === "upImg") { await onUpload([...e.target.files]); return; }
   const c = e.target.closest("[data-calc]"); if (!c) return;
   S.calc = { ...(S.calc || presetPick("plan")), [c.dataset.calc]: c.value }; save(); keepScroll = true; render();
 });
+// העלאת תמונות: חלופה לפתח, או תמונות לאוסף החומרים
+async function onUpload(files) {
+  const up = ui.up; if (!up || !files.length) return;
+  const today = new Date().toISOString().slice(0, 10);
+  for (const f of files) {
+    let src; try { src = await shrink(f); } catch (_) { alert("לא הצלחתי לקרוא את התמונה " + f.name); continue; }
+    if (up.kind === "alt") {
+      const a = altsOf({ id: up.o }) && S.alts[up.o], key = uid("a" + up.o + "_");
+      await putImg(key, src);
+      a.list.push({ id: key, title: "חלופה " + "אבגדהוזחטי"[a.list.length + 1], src: "img:" + key });
+      (ui.altView ??= {})[up.o] = key;
+    } else {
+      const key = uid("m_");
+      await putImg(key, src);
+      S.materials.push({ id: key, type: "image", user: true, title: f.name.replace(/\.[^.]+$/, ""), url: "img:" + key, date: today, k: "fact" });
+      ui.mFilter = "all";
+    }
+  }
+  save(); keepScroll = true; render();
+}
 function lightbox(src, cap, type) {
   const l = $("#lightbox");
   const isV = type === "video" || /\.mp4$/i.test(src);
